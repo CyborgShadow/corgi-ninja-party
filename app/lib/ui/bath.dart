@@ -17,7 +17,7 @@ import 'widgets.dart';
 /// for taps and each scrub, 'squeak' for the rubber duck and 'sparkle' when
 /// everyone is clean.
 class BathScene extends StatefulWidget {
-  final int world; // 0..2
+  final int world; // 0..9
   final int pals; // ninja pups befriended this stage; 2..4 of them are shown
   final int bossBreed; // index into [breeds]
   final int look; // hero outfit

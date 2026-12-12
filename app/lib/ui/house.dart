@@ -17,7 +17,7 @@ class HouseScreen extends StatefulWidget {
   final int dogs; // how many have moved in: breedAt(0..dogs-1)
   final int? newDog; // the one who just arrived (walks in through the door)
   final int look; // hero outfit
-  final int world; // 0..2, the view out of the window
+  final int world; // 0..9, the view out of the window
   final Widget? card; // optional results card
   final String nextLabel;
   final VoidCallback onNext;
@@ -906,6 +906,107 @@ class _RoomPainter extends CustomPainter {
           final o = Offset(x0 + rw * (.2 + i * .3), y0 + rh * .32 + (i % 2) * rh * .06);
           c.drawOval(Rect.fromCenter(center: o, width: rw * .07, height: rh * .11), fill(const Color(0xFFFF5F7E)));
         }
+      case 3:
+        // The sea with a little sailboat.
+        c.drawRect(Rect.fromLTRB(x0, y0 + rh * .58, x0 + rw, y0 + rh), fill(th.far));
+        c.drawRect(Rect.fromLTRB(x0, y0 + rh * .72, x0 + rw, y0 + rh), fill(th.near));
+        final b = Offset(x0 + rw * .3, y0 + rh * .6);
+        c.drawPath(
+          Path()
+            ..moveTo(b.dx - rw * .08, b.dy)
+            ..lineTo(b.dx + rw * .08, b.dy)
+            ..lineTo(b.dx + rw * .05, b.dy + rh * .05)
+            ..lineTo(b.dx - rw * .05, b.dy + rh * .05)
+            ..close(),
+          fill(const Color(0xFFFF6B6B)),
+        );
+        c.drawPath(
+          Path()
+            ..moveTo(b.dx, b.dy - rh * .02)
+            ..lineTo(b.dx, b.dy - rh * .2)
+            ..lineTo(b.dx - rw * .08, b.dy - rh * .02)
+            ..close(),
+          fill(const Color(0xFFFFFFFF)),
+        );
+      case 4:
+        // Pumpkins in the field.
+        for (var i = 0; i < 3; i++) {
+          final o = Offset(x0 + rw * (.2 + i * .3), y0 + rh * (.8 - (i % 2) * .03));
+          final pr = rh * (.07 + (i % 2) * .02);
+          c.drawOval(Rect.fromCenter(center: o, width: pr * 2.6, height: pr * 2), fill(const Color(0xFFF28A1E)));
+          c.drawOval(Rect.fromCenter(center: o, width: pr * 1.1, height: pr * 2), fill(const Color(0xFFFF9F2E)));
+          c.drawRect(Rect.fromLTWH(o.dx - 1.5, o.dy - pr * 1.4, 3, pr * .5), fill(const Color(0xFF4E8A2E)));
+        }
+      case 5:
+        // A snowman and falling snow.
+        final pine = Offset(x0 + rw * .68, y0 + rh * .86);
+        for (var i = 0; i < 2; i++) {
+          final by = pine.dy - rh * (.05 + i * .13);
+          c.drawPath(
+            Path()
+              ..moveTo(pine.dx - rw * (.1 - i * .025), by)
+              ..lineTo(pine.dx, by - rh * .2)
+              ..lineTo(pine.dx + rw * (.1 - i * .025), by)
+              ..close(),
+            fill(const Color(0xFF2F9E7A)),
+          );
+        }
+        final o = Offset(x0 + rw * .3, y0 + rh * .78);
+        c.drawCircle(o, rh * .1 + 2, fill(const Color(0xFF9FC4E8)));
+        c.drawCircle(o - Offset(0, rh * .15), rh * .07 + 2, fill(const Color(0xFF9FC4E8)));
+        c.drawCircle(o, rh * .1, fill(const Color(0xFFFFFFFF)));
+        c.drawCircle(o - Offset(0, rh * .15), rh * .07, fill(const Color(0xFFFFFFFF)));
+        c.drawRect(Rect.fromCenter(center: o - Offset(0, rh * .09), width: rh * .14, height: rh * .03), fill(const Color(0xFF3FA7FF)));
+        c.drawCircle(o - Offset(-rh * .025, rh * .16), 1.4, fill(ink));
+        for (var i = 0; i < 12; i++) {
+          c.drawCircle(Offset(x0 + rw * ((i * .41) % 1), y0 + rh * ((i * .29) % .8)), 2, fill(const Color(0xEEFFFFFF)));
+        }
+      case 6:
+        // A mesa and a cactus.
+        c.drawPath(
+          Path()
+            ..moveTo(x0 + rw * .45, y0 + rh * .85)
+            ..lineTo(x0 + rw * .55, y0 + rh * .45)
+            ..lineTo(x0 + rw * .95, y0 + rh * .45)
+            ..lineTo(x0 + rw * 1.05, y0 + rh * .85)
+            ..close(),
+          fill(th.far),
+        );
+        final cx = x0 + rw * .25;
+        final green = fill(const Color(0xFF4DB36A));
+        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .035, y0 + rh * .45, cx + rw * .035, y0 + rh * .86), Radius.circular(rw * .035)), green);
+        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .12, y0 + rh * .52, cx - rw * .06, y0 + rh * .68), Radius.circular(rw * .03)), green);
+        c.drawRect(Rect.fromLTRB(cx - rw * .1, y0 + rh * .63, cx, y0 + rh * .68), green);
+        c.drawCircle(Offset(cx, y0 + rh * .45), rw * .025, fill(const Color(0xFFFF7EB6)));
+      case 7:
+        // A big spotty mushroom and fireflies.
+        final o = Offset(x0 + rw * .3, y0 + rh * .5);
+        c.drawRect(Rect.fromLTRB(o.dx - rw * .04, o.dy, o.dx + rw * .04, y0 + rh * .86), fill(const Color(0xFFF6EAD7)));
+        c.drawArc(Rect.fromCenter(center: o, width: rw * .4, height: rh * .32), math.pi, math.pi, true, fill(const Color(0xFFE94F4F)));
+        c.drawCircle(o - Offset(rw * .07, rh * .07), rw * .03, fill(const Color(0xFFFFFFFF)));
+        c.drawCircle(o - Offset(-rw * .06, rh * .09), rw * .025, fill(const Color(0xFFFFFFFF)));
+        for (var i = 0; i < 6; i++) {
+          final f = Offset(x0 + rw * (.15 + (i * .37) % .8), y0 + rh * (.3 + (i * .23) % .45));
+          c.drawCircle(f, 5, fill(const Color(0x44FFF08C)));
+          c.drawCircle(f, 1.8, fill(const Color(0xFFFFF8BE)));
+        }
+      case 8:
+        // Cotton candy clouds and a lollipop.
+        for (var i = 0; i < 4; i++) {
+          c.drawCircle(Offset(x0 + rw * (.1 + i * .28), y0 + rh * .72), rh * .16, fill(th.far));
+        }
+        final o = Offset(x0 + rw * .28, y0 + rh * .48);
+        c.drawLine(o, Offset(o.dx, y0 + rh * .86), stroke(const Color(0xFFFFFFFF), 3));
+        c.drawCircle(o, rh * .1, fill(const Color(0xFFFF5FA2)));
+        c.drawArc(Rect.fromCircle(center: o, radius: rh * .06), 0, 4.5, false, stroke(const Color(0xFFFFFFFF), 2.5));
+      case 9:
+        // A ringed planet among the stars.
+        final o = Offset(x0 + rw * .3, y0 + rh * .45);
+        final ring = Rect.fromCenter(center: o, width: rw * .38, height: rh * .1);
+        final rp = stroke(const Color(0xFFFFD27A), 3);
+        c.drawArc(ring, math.pi, math.pi, false, rp);
+        c.drawCircle(o, rh * .1, fill(const Color(0xFFFF8FC0)));
+        c.drawArc(ring, 0, math.pi, false, rp);
       default:
         // A round park tree.
         c.drawRect(Rect.fromLTWH(x0 + rw * .25, y0 + rh * .45, rw * .05, rh * .4), fill(th.ledgeDark));

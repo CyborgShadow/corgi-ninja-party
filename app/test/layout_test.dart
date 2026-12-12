@@ -84,7 +84,7 @@ void main() {
         }
 
         await shot('1-start');
-        for (final (n, tag) in [(0, '2-park'), (6, '3-bamboo'), (12, '4-rooftops')]) {
+        for (final (n, tag) in [(0, '2-park'), (10, '3-bamboo'), (20, '4-rooftops')]) {
           g.startLevel(n);
           final s = g.sim;
           // Run until a ninja pup is winding up a throw near the hero.

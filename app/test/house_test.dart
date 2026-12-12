@@ -127,6 +127,26 @@ void main() {
     }
   }
 
+  testWidgets('the window shows every world', (tester) async {
+    tester.view.physicalSize = const Size(2732, 1536);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    for (var w = 0; w < 10; w++) {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(1366, 768), disableAnimations: true),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: HouseScreen(dogs: 3, look: 0, world: w, nextLabel: 'Next stage', onNext: () {}, onLevels: () {}, onCloset: () {}, onTitle: () {}),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull, reason: 'world $w');
+      if (shots) await expectLater(find.byType(HouseScreen), matchesGoldenFile('goldens/house-world-$w.png'));
+    }
+  });
+
   testWidgets('house holds still when animations are off', (tester) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
