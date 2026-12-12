@@ -16,9 +16,25 @@ enum Pace { puppy, ninja }
 class Rules {
   final int hearts;
   final double starSpeed, windup, cooldown;
-  const Rules(this.hearts, this.starSpeed, this.windup, this.cooldown);
-  static const puppy = Rules(5, 3.2, .8, 2.6);
-  static const ninja = Rules(3, 4.6, .6, 1.9);
+
+  /// The wiener dog boss: boops to win, walking speed, poop speed, the bum
+  /// wiggle before each shot and the quiet time between shots (seconds).
+  final int bossHp;
+  final double bossSpeed, poopSpeed, bossWindup, bossGap, arcTime;
+  const Rules(
+    this.hearts,
+    this.starSpeed,
+    this.windup,
+    this.cooldown, {
+    required this.bossHp,
+    required this.bossSpeed,
+    required this.poopSpeed,
+    required this.bossWindup,
+    required this.bossGap,
+    required this.arcTime,
+  });
+  static const puppy = Rules(5, 3.2, .8, 2.6, bossHp: 3, bossSpeed: 1.4, poopSpeed: 2.8, bossWindup: .8, bossGap: 3.4, arcTime: 1.5);
+  static const ninja = Rules(3, 4.6, .6, 1.9, bossHp: 5, bossSpeed: 2.2, poopSpeed: 4.2, bossWindup: .65, bossGap: 2.3, arcTime: 1.15);
   static Rules of(Pace p) => p == Pace.puppy ? puppy : ninja;
 }
 
@@ -82,6 +98,56 @@ class Star {
   Star(this.x, this.y, this.vx, this.high) : startX = x;
 }
 
+enum BossState { waiting, entering, pacing, windup, dizzy, happy }
+
+/// How long the boss is, nose to tail, and how tall his back is (tiles).
+const bossLen = 2.2, bossBack = .62;
+const bossDizzy = 1.0, bossHopIn = 1.0;
+
+/// The wiener dog at the end of each world. (x, y) is the middle of his feet.
+class Boss {
+  final int breed; // index into breeds (dogs.dart)
+  final double homeX, arenaL, arenaR;
+  double x, y;
+  int facing = -1;
+  BossState state = BossState.waiting;
+  double timer = 0, t = 0;
+  int hp;
+  final int maxHp;
+  bool dashing = false;
+  double dashTo = 0;
+  int shots = 0; // picks the next poop kind
+  Boss(this.breed, this.x, this.y, this.maxHp, this.arenaL, this.arenaR) : homeX = x, hp = maxHp;
+
+  /// Pacing range for his middle, leaving room at both ends to stand.
+  double get minX => arenaL + 4;
+  double get maxX => arenaR - 2.6;
+  bool get beaten => state == BossState.happy;
+  bool get active => state != BossState.waiting && state != BossState.happy;
+  PoopKind get nextKind => PoopKind.values[shots % PoopKind.values.length];
+}
+
+/// Rolling poops need a jump, flying ones a duck, arcing ones a step aside.
+enum PoopKind { roll, fly, arc }
+
+/// A cartoon poop. Hits like a foam star.
+class Poop {
+  final PoopKind kind;
+  double x, y, vx, vy;
+  final double startX;
+  double spin = 0;
+  bool alive = true;
+  Poop(this.kind, this.x, this.y, this.vx, this.vy) : startX = x;
+}
+
+/// Where a poop went splat; fades away by itself.
+class Splat {
+  final double x, y, born;
+  Splat(this.x, this.y, this.born);
+}
+
+const poopR = .2, poopGravity = 12.0, splatLife = 2.0;
+
 class Pickup {
   final Thing kind;
   final double x, y;
@@ -121,6 +187,9 @@ class Sim {
   final pickups = <Pickup>[];
   final posts = <Post>[];
   final drums = <Drum>[];
+  final poops = <Poop>[];
+  final splats = <Splat>[];
+  Boss? boss;
   late double gateX;
   final input = Input();
   final _events = <Ev>[];
@@ -160,6 +229,10 @@ class Sim {
           posts.add(Post(cx, s.y.toDouble()));
         case Thing.gate:
           gateX = cx;
+        case Thing.boss:
+          final l = level.arenaL >= 0 ? level.arenaL.toDouble() : s.x - 16.0;
+          final r = level.arenaR >= 0 ? level.arenaR.toDouble() : s.x + 8.0;
+          boss = Boss(level.bossBreed, cx, s.y.toDouble(), rules.bossHp, l, r);
       }
     }
   }
@@ -205,6 +278,8 @@ class Sim {
     }
     _ninjas(dt);
     _stars(dt);
+    _boss(dt);
+    _poops(dt);
     for (final d in drums) {
       d.squash = math.max(0, d.squash - dt * 4);
     }
@@ -301,6 +376,12 @@ class Sim {
       hr.x = nx;
     }
     hr.x = hr.x.clamp(heroW / 2, level.width - heroW / 2);
+    // The way out of the boss arena stays shut until he's happy.
+    final b = boss;
+    if (b != null && !b.beaten && hr.x > b.arenaR - heroW / 2 && hr.x - hr.vx * dt <= b.arenaR) {
+      hr.x = b.arenaR - heroW / 2;
+      if (hr.vx > 0) hr.vx = 0;
+    }
     final ny = hr.y + hr.vy * dt;
     final wasGround = hr.ground;
     hr.ground = false;
@@ -393,6 +474,14 @@ class Sim {
         n.timer = rules.cooldown;
       }
     }
+    for (final p in poops) {
+      p.alive = false;
+    }
+    final b = boss;
+    if (b != null && b.state == BossState.windup) {
+      b.state = BossState.pacing;
+      b.timer = rules.bossGap;
+    }
   }
 
   void _touchThings() {
@@ -461,6 +550,50 @@ class Sim {
         _bonkAt = t;
       }
     }
+    _touchBoss();
+  }
+
+  void _touchBoss() {
+    final hr = hero, b = boss;
+    if (b == null || b.state == BossState.dizzy || b.state == BossState.waiting || b.state == BossState.happy) return;
+    if (b.state == BossState.entering) return;
+    final dx = hr.x - b.x;
+    // A wide, forgiving back to land on: the whole body plus a bit.
+    final overlapX = dx.abs() < bossLen / 2 + heroW / 2;
+    final overlapY = hr.y < b.y + bossBack + .15 && hr.y + hr.h > b.y + .05;
+    if (!overlapX || !overlapY) return;
+    if (hr.vy < 1 && hr.y > b.y + .3 && !hr.ground) {
+      b.hp--;
+      hr.vy = input.jump ? 15 : 11;
+      hr.ground = false;
+      if (b.hp <= 0) {
+        b.hp = 0;
+        b.state = BossState.happy;
+        b.timer = 0;
+        b.dashing = false;
+        pals++;
+        for (final p in poops) {
+          p.alive = false;
+        }
+        _ev('bossHit', x: b.x, y: b.y + bossBack, n: 0);
+        _ev('bossDown', x: b.x, y: b.y + bossBack, n: pals);
+      } else {
+        b.state = BossState.dizzy;
+        b.timer = bossDizzy;
+        b.dashing = false;
+        _ev('bossHit', x: b.x, y: b.y + bossBack, n: b.hp);
+      }
+    } else {
+      // Bumping his side never hurts; you just bounce off.
+      hr.vx = (dx == 0 ? -hr.facing : dx.sign) * 7;
+      if (hr.ground) hr.vy = 5;
+      hr.ground = false;
+      if (t - _bonkAt > .4) {
+        bonks++;
+        _ev('bonk', x: hr.x - dx.sign * heroW / 2, y: hr.y + .5);
+      }
+      _bonkAt = t;
+    }
   }
 
   // ---------------------------------------------------------------- ninjas
@@ -526,7 +659,6 @@ class Sim {
   }
 
   void _stars(double dt) {
-    final hr = hero;
     for (final s in stars) {
       if (!s.alive) continue;
       s.x += s.vx * dt;
@@ -536,21 +668,164 @@ class Sim {
         _ev('thunk', x: s.x, y: s.y);
         continue;
       }
-      if (phase != Phase.play || hr.hurt > 0) continue;
-      // A forgiving hurtbox: a bit smaller than the corgi you see.
-      final l = hr.x - hurtW / 2 + .12, r = hr.x + hurtW / 2 - .12;
-      final b = hr.y + .06, tp = hr.y + hr.h - .14;
-      final px = s.x.clamp(l, r), py = s.y.clamp(b, tp);
-      final ddx = s.x - px, ddy = s.y - py;
-      if (ddx * ddx + ddy * ddy < starR * starR) {
+      if (_hitsHero(s.x, s.y, starR)) {
         s.alive = false;
-        hits++;
-        hr.vx = s.vx.sign * 4;
-        if (hr.ground) hr.vy = 4;
-        _loseHeart();
+        _ouch(s.vx);
       }
     }
     stars.removeWhere((s) => !s.alive);
+  }
+
+  /// A forgiving hurtbox: a bit smaller than the corgi you see.
+  bool _hitsHero(double x, double y, double rad) {
+    final hr = hero;
+    if (phase != Phase.play || hr.hurt > 0) return false;
+    final l = hr.x - hurtW / 2 + .12, r = hr.x + hurtW / 2 - .12;
+    final b = hr.y + .06, tp = hr.y + hr.h - .14;
+    final px = x.clamp(l, r), py = y.clamp(b, tp);
+    final ddx = x - px, ddy = y - py;
+    return ddx * ddx + ddy * ddy < rad * rad;
+  }
+
+  void _ouch(double vx) {
+    final hr = hero;
+    hits++;
+    hr.vx = vx.sign * 4;
+    if (hr.ground) hr.vy = 4;
+    _loseHeart();
+  }
+
+  // ------------------------------------------------------------------ boss
+
+  void _boss(double dt) {
+    final b = boss;
+    if (b == null) return;
+    final hr = hero;
+    b.t += dt;
+    switch (b.state) {
+      case BossState.waiting:
+        if (phase == Phase.play && hr.x >= b.arenaL + 3) {
+          b.state = BossState.entering;
+          b.timer = 0;
+          b.facing = -1;
+          _ev('bossIn', x: b.homeX, y: b.y, n: b.breed);
+        }
+      case BossState.entering:
+        // A big hop in from the right side of the arena.
+        b.timer += dt;
+        final k = math.min(1.0, b.timer / bossHopIn);
+        final fromX = b.arenaR + 1.5;
+        b.x = fromX + (b.homeX - fromX) * k;
+        if (k >= 1) {
+          b.state = BossState.pacing;
+          b.timer = rules.bossGap * .6;
+        }
+      case BossState.pacing:
+        final speed = b.dashing ? rules.bossSpeed * 3 : rules.bossSpeed;
+        if (b.dashing) {
+          b.facing = b.dashTo > b.x ? 1 : -1;
+          b.x += b.facing * speed * dt;
+          if ((b.dashTo - b.x) * b.facing <= 0) {
+            b.x = b.dashTo;
+            b.dashing = false;
+          }
+        } else {
+          b.x += b.facing * speed * dt;
+          if (b.x <= b.minX) {
+            b.x = b.minX;
+            b.facing = 1;
+          } else if (b.x >= b.maxX) {
+            b.x = b.maxX;
+            b.facing = -1;
+          }
+        }
+        b.timer -= dt;
+        if (b.timer <= 0 && !b.dashing) {
+          final dx = hr.x - b.x;
+          if (phase == Phase.play && dx.abs() > bossLen / 2 + 1 && hr.x >= b.arenaL) {
+            // Turn around and wiggle that bum at the hero.
+            b.state = BossState.windup;
+            b.timer = rules.bossWindup;
+            b.facing = dx < 0 ? 1 : -1;
+            _ev('bossWiggle', x: b.x, y: b.y, n: b.nextKind.index);
+          } else {
+            b.timer = .5;
+          }
+        }
+      case BossState.windup:
+        b.timer -= dt;
+        if (b.timer <= 0) {
+          _shoot(b);
+          b.state = BossState.pacing;
+          b.timer = rules.bossGap + rng() * .6;
+        }
+      case BossState.dizzy:
+        b.timer -= dt;
+        if (b.timer <= 0) {
+          // Shake it off and scamper to the other end.
+          b.state = BossState.pacing;
+          b.dashing = true;
+          b.dashTo = b.x - b.minX > b.maxX - b.x ? b.minX : b.maxX;
+          b.timer = rules.bossGap * .7;
+        }
+      case BossState.happy:
+        b.timer += dt;
+    }
+  }
+
+  void _shoot(Boss b) {
+    final hr = hero;
+    final kind = b.nextKind;
+    b.shots++;
+    final dir = -b.facing; // out of his rear, toward the hero
+    final x = b.x + dir * (bossLen / 2 + .1);
+    final g = b.y;
+    late Poop p;
+    switch (kind) {
+      case PoopKind.roll:
+        p = Poop(kind, x, g + poopR + .02, dir * rules.poopSpeed, 0);
+      case PoopKind.fly:
+        p = Poop(kind, x, g + highStarY, dir * rules.poopSpeed, 0);
+      case PoopKind.arc:
+        // Lob it to where the hero is standing right now.
+        final y0 = g + .5;
+        final tx = hr.x.clamp(b.arenaL + .5, b.arenaR - .5);
+        final time = rules.arcTime;
+        p = Poop(kind, x, y0, (tx - x) / time, poopGravity * time / 2 + (g - y0) / time);
+    }
+    poops.add(p);
+    _ev('poop', x: x, y: p.y, n: kind.index);
+  }
+
+  void _poops(double dt) {
+    for (final p in poops) {
+      if (!p.alive) continue;
+      p.x += p.vx * dt;
+      if (p.kind == PoopKind.arc) {
+        p.vy -= poopGravity * dt;
+        p.y += p.vy * dt;
+        p.spin += dt * 5 * p.vx.sign;
+      } else {
+        p.spin += dt * (p.kind == PoopKind.roll ? p.vx / poopR : 2 * p.vx.sign);
+      }
+      final b = boss;
+      final gone = (b != null && (p.x < b.arenaL + .2 || p.x > b.arenaR - .2)) || (p.x - p.startX).abs() > 16;
+      final g = level.groundTop(p.x.floor());
+      final landed = p.kind == PoopKind.arc && p.vy < 0 && p.y <= (g < 0 ? 0 : g);
+      if (gone || landed || level.solidAt(p.x + p.vx.sign * poopR * .6, p.y)) {
+        p.alive = false;
+        final sy = landed ? g.toDouble() : p.y;
+        splats.add(Splat(p.x, sy, t));
+        _ev('splat', x: p.x, y: sy, n: p.kind.index);
+        continue;
+      }
+      if (_hitsHero(p.x, p.y, poopR)) {
+        p.alive = false;
+        _ouch(p.vx);
+      }
+    }
+    poops.removeWhere((p) => !p.alive);
+    splats.removeWhere((s) => t - s.born > splatLife);
   }
 }
 

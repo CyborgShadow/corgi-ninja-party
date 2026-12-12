@@ -1,11 +1,14 @@
-// Draws the level: sky, scenery, ground, pickups, ninja pups, foam stars, the hero.
+// Draws the level: sky, scenery, ground, pickups, ninja pups, foam stars, the
+// hero, and the wiener dog boss with his silly poops.
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
 import '../art.dart';
+import '../dogs.dart';
 import '../game.dart';
 import '../sim.dart';
+import 'theme.dart';
 
 class Cam {
   double scale = 50, x = 0, bottom = -1;
@@ -22,13 +25,24 @@ double stageScale(Size s) {
 
 void moveCamera(Cam cam, Sim sim, Size size, double padBottom, double dt) {
   if (size.isEmpty) return;
-  final s = stageScale(size);
-  cam.scale = s;
-  final viewW = size.width / s, viewH = size.height / s, pad = padBottom / s;
   final h = sim.hero;
+  final b = sim.boss;
+  final fight = b != null && b.state != BossState.waiting && !b.beaten && h.x >= b.arenaL;
+  // In a boss fight on a narrow screen, zoom out a little so the wiener dog
+  // stays in view.
+  final base = stageScale(size);
+  final want0 = fight ? (size.width / ((h.x - b.x).abs() + 5)).clamp(base * .75, base) : base;
+  cam.scale = !cam.ready || (cam.scale - want0).abs() < .01 ? want0 : cam.scale + (want0 - cam.scale) * math.min(1, dt * 2.5);
+  final s = cam.scale;
+  final viewW = size.width / s, viewH = size.height / s, pad = padBottom / s;
   final lead = sim.phase == Phase.win ? 0.0 : h.facing * 1.2 + h.vx * .15;
   final maxX = math.max(0.0, sim.level.width - viewW);
-  final tx = (h.x + lead - viewW * .42).clamp(0.0, maxX);
+  var want = h.x + lead - viewW * .42;
+  // In a boss fight, frame the hero and the wiener dog together.
+  if (fight) {
+    want = ((h.x + b.x) / 2 - viewW / 2).clamp(h.x - viewW * .8, h.x - viewW * .2);
+  }
+  final tx = want.clamp(0.0, maxX);
   final room = viewH - pad;
   final k = (room * .16).clamp(1.3, 3.2);
   final groundY = h.ground ? h.y : math.min(h.y, cam.lastGround);
@@ -88,12 +102,16 @@ class StagePainter extends CustomPainter {
       c.restore();
     }
     _pickups(c, sim, time);
+    _splats(c, sim);
     _ninjas(c, sim, time);
+    _boss(c, sim, time);
     _pals(c, sim, time);
     _hero(c, sim, time);
     _stars(c, sim);
+    _poops(c, sim, time);
     _bits(c, sim);
     c.restore();
+    _bossTag(c, sim, size);
   }
 
   void _sky(Canvas c, Size size, Theme3 th, double time) {
@@ -509,6 +527,208 @@ class StagePainter extends CustomPainter {
         );
       }
       paintStarShape(c, Offset(s.x, -s.y), starR * 1.25, s.spin, col);
+    }
+  }
+
+  // ------------------------------------------------------------------ boss
+
+  /// Where the boss is drawn (his feet), including the hop into the arena.
+  Offset? _bossAt(Sim sim) {
+    final b = sim.boss;
+    if (b == null || b.state == BossState.waiting) return null;
+    var lift = 0.0;
+    if (b.state == BossState.entering) {
+      final k = (b.timer / bossHopIn).clamp(0.0, 1.0);
+      lift = math.sin(k * math.pi) * 2.6;
+    } else if (b.state == BossState.happy) {
+      lift = math.max(0, math.sin(b.timer * 7)) * .18;
+    }
+    return Offset(b.x, -b.y - lift);
+  }
+
+  void _boss(Canvas c, Sim sim, double time) {
+    final b = sim.boss;
+    final at = _bossAt(sim);
+    if (b == null || at == null) return;
+    final br = breeds[b.breed];
+    final pose = switch (b.state) {
+      BossState.windup => DogPose.wiggle,
+      BossState.dizzy => DogPose.dizzy,
+      BossState.happy => DogPose.happy,
+      BossState.entering => DogPose.hop,
+      _ => DogPose.walk,
+    };
+    c.save();
+    c.translate(at.dx, at.dy);
+    // Soft shadow.
+    final up = -at.dy - b.y;
+    c.drawOval(
+      Rect.fromCenter(center: Offset(0, up), width: bossLen * .9 / (1 + up * .3), height: .18 / (1 + up * .3)),
+      fill(const Color(0x30000000)),
+    );
+    if (b.state == BossState.windup) {
+      // Bum wiggle: a little side to side shimmy.
+      c.translate(math.sin(time * 28) * .05, 0);
+    }
+    paintDog(c, br, pose: pose, t: time + b.x * .1, facing: b.facing);
+    final headY = -(br.legLen + br.bodyH + br.headR * 1.6);
+    final headX = b.facing * bossLen / 2;
+    if (b.state == BossState.dizzy) {
+      // Little stars going round his head.
+      for (var k = 0; k < 3; k++) {
+        final a = time * 6 + k * math.pi * 2 / 3;
+        paintStarShape(
+          c,
+          Offset(headX + math.cos(a) * .32, headY - .12 + math.sin(a) * .1),
+          .09,
+          a,
+          const Color(0xFFFFE066),
+          outline: false,
+        );
+      }
+    }
+    if (b.state == BossState.happy) {
+      // Hearts float up while he wags.
+      for (var k = 0; k < 2; k++) {
+        final age = (b.timer * .8 + k * .5) % 1;
+        if (b.timer > 4) break;
+        paintHeart(c, Offset(headX + (k - .5) * .5, headY - .3 - age * 1.2), .3, const Color(0xFFFF4F7B).withValues(alpha: 1 - age));
+      }
+    }
+    if (b.state == BossState.windup) {
+      // A friendly warning bubble: up arrow says jump, down arrow says duck,
+      // a dotted arc says step aside.
+      final w = Offset(-headX * .5, -1.75);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: w, width: .5, height: .5), const Radius.circular(.25)),
+        fill(const Color(0xFFFFFFFF)),
+      );
+      final kind = b.nextKind;
+      if (kind == PoopKind.arc) {
+        for (var k = 0; k < 4; k++) {
+          final a = math.pi * (1 - k / 3);
+          c.drawCircle(w + Offset(math.cos(a) * .15, -math.sin(a) * .12 + .05), .035, fill(const Color(0xFF22B8CF)));
+        }
+      } else {
+        final down = kind == PoopKind.fly;
+        final arrow = Path();
+        if (down) {
+          arrow
+            ..moveTo(w.dx - .14, w.dy - .07)
+            ..lineTo(w.dx + .14, w.dy - .07)
+            ..lineTo(w.dx, w.dy + .13)
+            ..close();
+        } else {
+          arrow
+            ..moveTo(w.dx - .14, w.dy + .07)
+            ..lineTo(w.dx + .14, w.dy + .07)
+            ..lineTo(w.dx, w.dy - .13)
+            ..close();
+        }
+        c.drawPath(arrow, fill(down ? const Color(0xFF7B6CFF) : const Color(0xFFFF6B2C)));
+      }
+    }
+    c.restore();
+  }
+
+  /// His name and boops-left hearts, drawn in pixels so the text stays crisp.
+  void _bossTag(Canvas c, Sim sim, Size size) {
+    final b = sim.boss;
+    final at = _bossAt(sim);
+    if (b == null || at == null || (b.state == BossState.happy && b.timer > 2.5)) return;
+    final s = cam.scale;
+    var px = Offset((at.dx - cam.x) * s, size.height + cam.bottom * s + (at.dy - 2.05) * s);
+    final tp = TextPainter(
+      text: TextSpan(text: breeds[b.breed].name, style: fredoka(math.max(11, s * .32), const Color(0xFFFFFFFF))),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final pad = s * .12;
+    // Off screen? Pin the tag to the edge so you always know where he is.
+    final w = tp.width + pad * 3;
+    final edge = w / 2 + 8;
+    if (size.width > edge * 2) px = Offset(px.dx.clamp(edge, size.width - edge), px.dy);
+    final box = Rect.fromCenter(center: px, width: w, height: tp.height + pad);
+    c.drawRRect(RRect.fromRectAndRadius(box, Radius.circular(box.height / 2)), fill(const Color(0xCC2A1846)));
+    tp.paint(c, Offset(px.dx - tp.width / 2, px.dy - tp.height / 2));
+    // Hearts for the boops he has left (grey ones are used up).
+    final hs = math.max(12.0, s * .3);
+    final gap = hs * 1.05;
+    final left = px.dx - gap * (b.maxHp - 1) / 2;
+    for (var k = 0; k < b.maxHp; k++) {
+      final full = k < b.hp;
+      paintHeart(c, Offset(left + k * gap, box.top - hs * .55), hs, full ? const Color(0xFFFF4F7B) : const Color(0x88FFFFFF));
+    }
+  }
+
+  void _poops(Canvas c, Sim sim, double time) {
+    for (final p in sim.poops) {
+      final o = Offset(p.x, -p.y);
+      final dir = p.vx.sign;
+      // Motion lines behind.
+      for (var k = 1; k <= 3; k++) {
+        c.drawLine(
+          Offset(p.x - dir * (.25 + k * .12), -p.y + (k - 2) * .09),
+          Offset(p.x - dir * (.45 + k * .17), -p.y + (k - 2) * .09),
+          stroke(Color.fromRGBO(255, 255, 255, .55 - k * .12), .045),
+        );
+      }
+      // Wavy stink lines, drifting up.
+      for (var k = 0; k < 2; k++) {
+        final sx = p.x + (k - .5) * .16;
+        final rise = (time * 1.4 + k * .5) % 1;
+        final path = Path()..moveTo(sx, -p.y - .28 - rise * .1);
+        for (var j = 1; j <= 4; j++) {
+          path.lineTo(sx + math.sin(time * 8 + j * 1.7 + k) * .05, -p.y - .28 - rise * .1 - j * .07);
+        }
+        c.drawPath(path, stroke(Color.fromRGBO(140, 200, 90, .7 * (1 - rise)), .035));
+      }
+      c.save();
+      c.translate(o.dx, o.dy);
+      c.rotate(p.kind == PoopKind.roll ? p.spin : math.sin(p.spin) * .25);
+      _poopShape(c, poopR * 1.45);
+      c.restore();
+    }
+  }
+
+  /// A cute cartoon poop swirl centered on the origin: three stacked blobs,
+  /// a curl on top, a shine and two happy eyes.
+  void _poopShape(Canvas c, double r) {
+    const base = Color(0xFF8A5A3B), dark = Color(0xFF6E4429), light = Color(0xFFA8714B);
+    final y0 = r * .55;
+    c.drawOval(Rect.fromCenter(center: Offset(0, y0), width: r * 2.1, height: r * .9), fill(dark));
+    c.drawOval(Rect.fromCenter(center: Offset(0, y0 - r * .06), width: r * 2.0, height: r * .8), fill(base));
+    c.drawOval(Rect.fromCenter(center: Offset(0, y0 - r * .6), width: r * 1.55, height: r * .7), fill(dark));
+    c.drawOval(Rect.fromCenter(center: Offset(0, y0 - r * .65), width: r * 1.45, height: r * .62), fill(base));
+    c.drawOval(Rect.fromCenter(center: Offset(0, y0 - r * 1.1), width: r * .95, height: r * .55), fill(light));
+    final curl = Path()
+      ..moveTo(-r * .2, y0 - r * 1.3)
+      ..quadraticBezierTo(r * .1, y0 - r * 1.75, r * .3, y0 - r * 1.55)
+      ..quadraticBezierTo(r * .38, y0 - r * 1.4, r * .2, y0 - r * 1.38);
+    c.drawPath(curl, stroke(light, r * .22));
+    // Shine.
+    c.drawOval(Rect.fromCenter(center: Offset(-r * .45, y0 - r * .75), width: r * .35, height: r * .16), fill(const Color(0x88FFFFFF)));
+    // Little eyes and a smile.
+    c.drawCircle(Offset(-r * .28, y0 - r * .12), r * .1, fill(const Color(0xFF2A1846)));
+    c.drawCircle(Offset(r * .28, y0 - r * .12), r * .1, fill(const Color(0xFF2A1846)));
+    c.drawArc(
+      Rect.fromCenter(center: Offset(0, y0 + r * .02), width: r * .3, height: r * .2),
+      .2,
+      math.pi - .4,
+      false,
+      stroke(const Color(0xFF2A1846), r * .06),
+    );
+  }
+
+  void _splats(Canvas c, Sim sim) {
+    for (final sp in sim.splats) {
+      final a = (1 - (sim.t - sp.born) / splatLife).clamp(0.0, 1.0);
+      final col = Color.fromRGBO(120, 78, 50, .85 * a);
+      final o = Offset(sp.x, -sp.y);
+      c.drawOval(Rect.fromCenter(center: o + const Offset(0, -.04), width: .62, height: .14), fill(col));
+      for (var k = 0; k < 4; k++) {
+        final dx = (k - 1.5) * .22;
+        c.drawCircle(o + Offset(dx, -.1 - (k.isEven ? .08 : .16)), .045, fill(col));
+      }
     }
   }
 

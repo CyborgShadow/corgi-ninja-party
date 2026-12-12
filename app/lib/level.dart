@@ -10,6 +10,7 @@
 //   N  ninja: takes turns, high then low
 //   R  ninja on patrol (walks back and forth, no stars)
 //   C  checkpoint        G  party gate (the goal)
+//   B  wiener dog boss (only in the boss arena of each world's last level)
 import 'dart:math' as math;
 
 /// Mulberry32: tiny seeded random generator (exact on native and web).
@@ -57,6 +58,20 @@ const goalChunk = Chunk('goal', 0, [
   '................', '................', '................', '................', '................',
   '................', '..o.o.o..G......', //
   '################', '################',
+]);
+
+/// The boss arena at the end of levels 5, 10 and 15: flat ground to run on, a
+/// checkpoint at the door and two low ledges to hop onto. The wiener dog hops in
+/// when you arrive and the way on stays shut until he's had enough boops.
+const arenaChunk = Chunk('arena', 0, [
+  '........................',
+  '........................',
+  '........................',
+  '........................',
+  '........................',
+  '......===.........===...',
+  '.C..............B.......', //
+  '########################', '########################',
 ]);
 
 const chunks = [
@@ -169,7 +184,7 @@ const chunks = [
 ];
 
 /// What kind of thing sits on a tile in a built level.
-enum Thing { treat, hat, heart, drum, ninjaHigh, ninjaLow, ninjaBoth, ninjaPatrol, checkpoint, gate }
+enum Thing { treat, hat, heart, drum, ninjaHigh, ninjaLow, ninjaBoth, ninjaPatrol, checkpoint, gate, boss }
 
 class Spot {
   final Thing thing;
@@ -186,7 +201,13 @@ class Level {
   final List<int> tiles; // width * height, index y * width + x
   final List<Spot> spots;
   final List<String> pieces; // chunk names, for tests and debugging
-  Level(this.width, this.tiles, this.spots, this.pieces);
+
+  /// The boss arena's left and right edges in tiles (-1 when there is none).
+  final int arenaL, arenaR;
+
+  /// Which dog in the breed list is the boss here (stage n brings breeds[n]).
+  final int bossBreed;
+  Level(this.width, this.tiles, this.spots, this.pieces, {this.arenaL = -1, this.arenaR = -1, this.bossBreed = 4});
 
   int at(int x, int y) {
     if (x < 0 || x >= width) return tGround; // side walls
@@ -205,13 +226,18 @@ class Level {
   }
 
   /// Turns chunk names into a level (used by tests to try one chunk alone).
-  static Level build(List<Chunk> parts, {int seed = 1}) {
+  static Level build(List<Chunk> parts, {int seed = 1, int bossBreed = 4}) {
     final width = parts.fold<int>(0, (a, c) => a + c.width);
     final tiles = List<int>.filled(width * height, tEmpty);
     final spots = <Spot>[];
     final hatSpots = <Spot>[];
     var x0 = 0;
+    var arenaL = -1, arenaR = -1;
     for (final c in parts) {
+      if (c.name == arenaChunk.name) {
+        arenaL = x0;
+        arenaR = x0 + c.width;
+      }
       for (var r = 0; r < chunkRows; r++) {
         final y = chunkRows - 1 - r;
         final row = c.rows[r];
@@ -243,6 +269,8 @@ class Level {
               spots.add(Spot(Thing.checkpoint, x, y));
             case 'G':
               spots.add(Spot(Thing.gate, x, y));
+            case 'B':
+              spots.add(Spot(Thing.boss, x, y));
           }
         }
       }
@@ -273,7 +301,7 @@ class Level {
       if (!hats.contains(s)) spots.add(Spot(Thing.treat, s.x, s.y));
     }
     spots.addAll(hats);
-    return Level(width, tiles, spots, [for (final c in parts) c.name]);
+    return Level(width, tiles, spots, [for (final c in parts) c.name], arenaL: arenaL, arenaR: arenaR, bossBreed: bossBreed);
   }
 
   static int _groundTopRaw(List<int> tiles, int width, int x) {
@@ -301,7 +329,11 @@ const levelCount = 15;
 /// How hard a level is (1..5), from its number (0..14).
 int levelDiff(int n) => math.min(5, 1 + (n ~/ levelsPerWorld) + (n % levelsPerWorld) ~/ 2);
 
+/// Whether level n (0..14) ends with a wiener dog boss: the last of each world.
+bool isBossLevel(int n) => n % levelsPerWorld == levelsPerWorld - 1;
+
 /// Builds level n (0..14), or a daily dash when [daily] is a yyyymmdd seed.
+/// The last level of each world ends in a boss arena (the daily dash never does).
 Level makeLevel(int n, {int? daily}) {
   final seed = daily ?? (n * 7919 + 101);
   final rng = Rng(seed);
@@ -332,6 +364,9 @@ Level makeLevel(int n, {int? daily}) {
     parts.add(pick);
     last = pick.name;
   }
+  final boss = daily == null && isBossLevel(n);
+  if (boss) parts.add(arenaChunk);
   parts.add(goalChunk);
-  return Level.build(parts, seed: seed);
+  // Stage n brings breeds[n] home; the boss stages are the wiener dogs (4, 9, 14).
+  return Level.build(parts, seed: seed, bossBreed: boss ? n : 4);
 }

@@ -4,9 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../art.dart';
+import '../dogs.dart' show bossBreed;
 import '../game.dart';
 import '../platform/platform.dart' as plat;
 import '../sim.dart';
+import 'back_pill.dart';
+import 'bath.dart';
+import 'house.dart';
 import 'sheets.dart';
 import 'stage.dart';
 import 'theme.dart';
@@ -97,9 +101,13 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.keyP) {
       if (g.sheet == Sheet.none) {
         g.open(Sheet.menu);
-      } else if (g.paused) {
+      } else if (g.paused || subSheets.contains(g.sheet)) {
         g.close();
       }
+      return KeyEventResult.handled;
+    }
+    if (g.sheet == Sheet.house && (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.enter)) {
+      _houseNext();
       return KeyEventResult.handled;
     }
     if (g.sheet == Sheet.start && (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.enter)) {
@@ -144,17 +152,78 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     );
   }
 
+  /// The house sits under its own pop-ups (levels, closet...).
+  bool get _inHouse => g.sheet == Sheet.house || subSheets.contains(g.sheet) && g.back == Sheet.house;
+
+  Sheet _seen = Sheet.start;
+
+  String get _nextLabel {
+    final r = g.result;
+    if (r == null) return g.cleared == 0 ? 'Play' : 'Play ${levelName(g.nextLevel)}';
+    return r.daily || g.levelNo >= levelCount - 1 ? 'Levels' : 'Next level';
+  }
+
+  void _houseNext() => g.result == null ? g.startLevel(g.nextLevel) : g.next();
+
   Widget _overlay(BuildContext context) {
+    // The bath has its own keyboard focus; take it back once it is over.
+    if (_seen != g.sheet) {
+      if (_seen == Sheet.bath) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focus.requestFocus();
+        });
+      }
+      _seen = g.sheet;
+    }
+    if (g.sheet == Sheet.bath) {
+      final boss = g.sim.boss;
+      return BathScene(
+        world: g.world,
+        pals: g.sim.pals,
+        bossBreed: boss?.breed ?? bossBreed[g.world],
+        look: g.look,
+        onDone: g.bathDone,
+        onSound: g.sound.play,
+      );
+    }
+    final house = _inHouse;
     return Stack(
       children: [
-        if (g.sheet == Sheet.none || g.sheet == Sheet.win)
+        if (house)
+          Positioned.fill(
+            child: HouseScreen(
+              dogs: g.dogs,
+              newDog: g.newDog,
+              look: g.look,
+              world: g.result == null ? g.nextLevel ~/ levelsPerWorld : g.world,
+              card: g.result == null ? null : resultCard(context, g),
+              nextLabel: _nextLabel,
+              onNext: _houseNext,
+              onReplay: g.result == null ? null : g.retry,
+              onLevels: () => g.open(Sheet.levels),
+              onCloset: () => g.open(Sheet.closet),
+              onTitle: g.toTitle,
+              onSound: g.sound.play,
+            ),
+          ),
+        if (g.sheet == Sheet.none)
           SafeArea(
             child: Align(alignment: Alignment.topCenter, child: _hud(context)),
           ),
         if (g.sheet == Sheet.none && touch) Positioned.fill(child: SafeArea(child: TouchPad(pad))),
         if (g.sheet == Sheet.none && !touch) _keysHint(context),
         if (g.sheet == Sheet.none) _bannerLayer(context),
-        if (g.sheet != Sheet.none) _sheetLayer(context),
+        if (g.sheet != Sheet.none && g.sheet != Sheet.house) _sheetLayer(context),
+        if (g.sheet == Sheet.start && showAllGames)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: BackPill('All games', semantics: 'Back to all games on cyborgshadow.com', onTap: openAllGames),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -181,67 +250,71 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     final p = Pal.of(context);
     final sim = g.sim;
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
-    final narrow = MediaQuery.sizeOf(context).width < 400;
+    final narrow = MediaQuery.sizeOf(context).width < 480;
+    final buttons = [
+      BackPill('Menu', semantics: 'Menu: back to the title screen', onTap: g.toTitle),
+      const SizedBox(width: 8),
+      IcoBtn('pause', label: 'Pause', onTap: () => g.open(Sheet.menu)),
+      const SizedBox(width: 8),
+    ];
+    final Widget hearts = Container(
+      padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+      decoration: BoxDecoration(
+        color: p.surf,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: p.line, offset: const Offset(0, 3))],
+      ),
+      child: Semantics(
+        label: '${sim.hearts} of ${sim.rules.hearts} hearts',
+        excludeSemantics: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < sim.rules.hearts; i++)
+              LineIcon('heart', color: i < sim.hearts ? const Color(0xFFFF4F7B) : p.ink.withValues(alpha: .18), size: narrow ? 19 : 26),
+          ],
+        ),
+      ),
+    );
+    final Widget hats = Bouncy(
+      pulse: g.pulse,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+        decoration: BoxDecoration(
+          color: p.surf,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [BoxShadow(color: p.line, offset: const Offset(0, 3))],
+        ),
+        child: Semantics(
+          label: '${sim.hats} of 3 party hats, ${sim.treats} treats',
+          excludeSemantics: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 3; i++) LineIcon(i < sim.hats ? 'hat' : 'hatoff', color: p.ink, size: narrow ? 19 : 26),
+              const SizedBox(width: 6),
+              LineIcon('treat', color: p.ink, size: narrow ? 19 : 26),
+              const SizedBox(width: 2),
+              Text('${sim.treats}', style: fredoka(20, p.ink, height: 1.1)),
+            ],
+          ),
+        ),
+      ),
+    );
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: scaler),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IcoBtn('pause', label: 'Pause', onTap: () => g.open(Sheet.menu)),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
-              decoration: BoxDecoration(
-                color: p.surf,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: p.line, offset: const Offset(0, 3))],
-              ),
-              child: Semantics(
-                label: '${sim.hearts} of ${sim.rules.hearts} hearts',
-                excludeSemantics: true,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < sim.rules.hearts; i++)
-                      LineIcon(
-                        'heart',
-                        color: i < sim.hearts ? const Color(0xFFFF4F7B) : p.ink.withValues(alpha: .18),
-                        size: narrow ? 19 : 26,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const Spacer(),
-            Bouncy(
-              pulse: g.pulse,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
-                decoration: BoxDecoration(
-                  color: p.surf,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: p.line, offset: const Offset(0, 3))],
-                ),
-                child: Semantics(
-                  label: '${sim.hats} of 3 party hats, ${sim.treats} treats',
-                  excludeSemantics: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < 3; i++) LineIcon(i < sim.hats ? 'hat' : 'hatoff', color: p.ink, size: narrow ? 19 : 26),
-                      const SizedBox(width: 6),
-                      LineIcon('treat', color: p.ink, size: narrow ? 19 : 26),
-                      const SizedBox(width: 2),
-                      Text('${sim.treats}', style: fredoka(20, p.ink, height: 1.1)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+        child: narrow
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [...buttons, const Spacer(), hats]),
+                  const SizedBox(height: 8),
+                  hearts,
+                ],
+              )
+            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [...buttons, hearts, const Spacer(), hats]),
       ),
     );
   }
@@ -292,7 +365,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
 
   Widget _sheetLayer(BuildContext context) {
     final s = g.sheet;
-    final dismissable = g.paused;
+    final dismissable = g.paused || subSheets.contains(s);
     final Widget card = switch (s) {
       Sheet.start => startSheet(context, g),
       Sheet.levels => levelsSheet(context, g),
@@ -300,8 +373,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       Sheet.how => howSheet(context, g),
       Sheet.closet => closetSheet(context, g),
       Sheet.stats => statsSheet(context, g),
-      Sheet.win => winSheet(context, g),
-      Sheet.none => const SizedBox(),
+      Sheet.none || Sheet.house || Sheet.bath => const SizedBox(),
     };
     return Stack(
       children: [
@@ -309,7 +381,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: dismissable ? g.close : null,
-            child: ColoredBox(color: s == Sheet.start ? const Color(0x33000000) : const Color(0x662A1846)),
+            child: ColoredBox(color: s == Sheet.start || _inHouse ? const Color(0x33000000) : const Color(0x662A1846)),
           ),
         ),
         SafeArea(

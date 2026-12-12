@@ -1,3 +1,4 @@
+import 'package:corgi_ninja_party/dogs.dart';
 import 'package:corgi_ninja_party/sim.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -126,7 +127,7 @@ void main() {
   });
 
   test('every chunk starts and ends on standard ground', () {
-    for (final c in [...chunks, startChunk, checkChunk, goalChunk]) {
+    for (final c in [...chunks, startChunk, checkChunk, goalChunk, arenaChunk]) {
       expect(c.rows.length, chunkRows, reason: c.name);
       for (final r in c.rows) {
         expect(r.length, c.width, reason: c.name);
@@ -147,6 +148,176 @@ void main() {
       expect(a.spots.where((s) => s.thing == Thing.hat).length, 3, reason: 'level $n');
       expect(a.spots.where((s) => s.thing == Thing.gate).length, 1);
     }
+  });
+
+  Sim arena({Pace pace = Pace.puppy}) {
+    final s = Sim(Level.build([startChunk, arenaChunk, goalChunk]), pace: pace);
+    return s;
+  }
+
+  test('boss levels have exactly one wiener dog boss, other levels and dailies none', () {
+    for (var n = 0; n < levelCount; n++) {
+      final lv = makeLevel(n);
+      final bosses = lv.spots.where((s) => s.thing == Thing.boss).length;
+      expect(bosses, n % 5 == 4 ? 1 : 0, reason: 'level ${n + 1}');
+      if (n % 5 == 4) {
+        expect(lv.pieces[lv.pieces.length - 2], 'arena');
+        final s = Sim(lv);
+        expect(s.boss!.breed, bossBreed[n ~/ 5]);
+        expect(breeds[s.boss!.breed].breed, 'Wiener dog');
+      }
+    }
+    for (final day in [20261211, 20261212, 20270101]) {
+      expect(makeLevel(0, daily: day).spots.any((s) => s.thing == Thing.boss), false);
+    }
+  });
+
+  test('the boss hops in when you enter the arena', () {
+    final s = arena();
+    expect(s.boss!.state, BossState.waiting);
+    s.input.right = true;
+    var came = false;
+    for (var k = 0; k < 240 && !came; k++) {
+      s.step(1 / 120);
+      came = s.takeEvents().any((e) => e.type == 'bossIn');
+    }
+    expect(came, true);
+    expect(s.posts.single.lit, true);
+    run(s, 1.2);
+    expect(s.boss!.state, isNot(BossState.entering));
+  });
+
+  test('the hero cannot leave the arena before the boss is happy', () {
+    final s = arena();
+    final b = s.boss!;
+    s.hero.x = b.arenaR - 3;
+    s.input.right = true;
+    for (var k = 0; k < 8 * 120; k++) {
+      s.step(1 / 120);
+      expect(s.hero.x, lessThanOrEqualTo(b.arenaR), reason: 'step $k');
+    }
+    expect(s.phase, Phase.play);
+    expect(b.beaten, false);
+  });
+
+  test('ducking dodges a flying poop, standing does not', () {
+    for (final duck in [true, false]) {
+      final s = arena();
+      final b = s.boss!;
+      b.state = BossState.windup;
+      b.timer = .01;
+      b.shots = PoopKind.fly.index;
+      s.hero.x = b.x - 5;
+      b.facing = 1; // back to the hero
+      s.input.duck = duck;
+      final evs = <Ev>[];
+      for (var k = 0; k < 4 * 120; k++) {
+        s.step(1 / 120);
+        evs.addAll(s.takeEvents());
+      }
+      expect(evs.where((e) => e.type == 'poop').first.n, PoopKind.fly.index);
+      expect(s.hits, duck ? 0 : greaterThan(0), reason: 'duck=$duck');
+    }
+  });
+
+  test('a rolling poop needs a jump and a hit costs one heart', () {
+    final s = arena();
+    final b = s.boss!;
+    b.state = BossState.windup;
+    b.timer = .01;
+    b.shots = PoopKind.roll.index;
+    b.facing = 1;
+    s.hero.x = b.x - 5;
+    s.input.duck = true;
+    run(s, 4);
+    expect(s.hits, 1);
+    expect(s.hearts, s.rules.hearts - 1);
+  });
+
+  test('an arcing poop lands and goes splat', () {
+    final s = arena();
+    final b = s.boss!;
+    b.state = BossState.windup;
+    b.timer = .01;
+    b.shots = PoopKind.arc.index;
+    b.facing = 1;
+    final aim = s.hero.x = b.x - 6;
+    s.hero.hurt = 99; // let it land
+    final evs = <Ev>[];
+    for (var k = 0; k < 3 * 120; k++) {
+      s.step(1 / 120);
+      evs.addAll(s.takeEvents());
+    }
+    final splat = evs.firstWhere((e) => e.type == 'splat');
+    expect(splat.y, 2);
+    expect((splat.x - aim).abs(), lessThan(.5));
+  });
+
+  test('touching the boss side bonks without hurting', () {
+    final s = arena();
+    final b = s.boss!;
+    b.state = BossState.pacing;
+    b.timer = 99;
+    s.hero.x = b.x - 3;
+    s.input.right = true;
+    run(s, 1.5);
+    expect(s.bonks, greaterThan(0));
+    expect(s.hits, 0);
+    expect(b.hp, b.maxHp);
+  });
+
+  test('three boops on his back beat a Puppy boss and open the arena', () {
+    final s = arena();
+    final b = s.boss!;
+    expect(b.maxHp, 3);
+    b.state = BossState.pacing;
+    b.timer = 99;
+    final evs = <Ev>[];
+    for (var k = 0; k < 3; k++) {
+      expect(b.beaten, false);
+      b.x = b.arenaL + 12.5; // clear of the ledges
+      b.dashing = false;
+      s.hero.x = b.x + .8; // anywhere along his long back
+      s.hero.y = b.y + 2;
+      s.hero.vx = 0;
+      s.hero.vy = 0;
+      s.hero.ground = false;
+      var hit = false;
+      for (var i = 0; i < 120 && !hit; i++) {
+        s.step(1 / 120);
+        final e = s.takeEvents();
+        evs.addAll(e);
+        hit = e.any((e) => e.type == 'bossHit');
+      }
+      expect(hit, true, reason: 'boop $k');
+      if (k < 2) {
+        expect(b.state, BossState.dizzy);
+        // Dizzy: more boops right away don't count.
+        s.hero.x = b.x;
+        s.hero.y = b.y + 1;
+        s.hero.vy = 0;
+        s.hero.ground = false;
+        run(s, .3);
+        expect(b.hp, 2 - k);
+        s.hero.x = b.arenaL + 1;
+        run(s, 3);
+        b.timer = 99;
+      }
+    }
+    expect(b.hp, 0);
+    expect(b.beaten, true);
+    expect(evs.where((e) => e.type == 'bossDown').length, 1);
+    expect(s.pals, 1);
+    expect(s.hits, 0);
+    s.input.right = true;
+    run(s, 6);
+    expect(s.phase, Phase.win);
+  });
+
+  test('Ninja bosses need five boops', () {
+    expect(arena(pace: Pace.ninja).boss!.maxHp, 5);
+    expect(Rules.puppy.poopSpeed, lessThan(Rules.ninja.poopSpeed));
+    expect(Rules.puppy.bossGap, greaterThan(Rules.ninja.bossGap));
   });
 
   test('the robot finishes every level, both paces, and the daily dash', () {

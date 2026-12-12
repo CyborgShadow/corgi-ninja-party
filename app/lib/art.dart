@@ -548,6 +548,22 @@ class _IconPainter extends CustomPainter {
           ..close();
         c.drawPath(a, fill(color));
         c.drawPath(a, stroke(color, u * .1));
+      case 'home':
+        final h = Path()
+          ..moveTo(u * .12, u * .5)
+          ..lineTo(u * .5, u * .16)
+          ..lineTo(u * .88, u * .5);
+        c.drawPath(h, p);
+        final body = Path()
+          ..moveTo(u * .24, u * .44)
+          ..lineTo(u * .24, u * .84)
+          ..lineTo(u * .42, u * .84)
+          ..lineTo(u * .42, u * .64)
+          ..lineTo(u * .58, u * .64)
+          ..lineTo(u * .58, u * .84)
+          ..lineTo(u * .76, u * .84)
+          ..lineTo(u * .76, u * .44);
+        c.drawPath(body, stroke(color, u * .1));
       case 'heart':
         paintHeart(c, Offset(u * .5, u * .5), u * 1.0, color);
       case 'lock':

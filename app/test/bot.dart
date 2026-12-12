@@ -1,5 +1,7 @@
 // A simple robot player used by the tests to prove every level can be finished.
 // It runs right, jumps pits, walls, ninjas and low stars, and ducks high stars.
+// In a boss arena it chases the wiener dog and hops onto his back, jumps
+// rolling poops, ducks flying ones and keeps moving so lobbed ones miss.
 import 'package:corgi_ninja_party/sim.dart';
 
 class Bot {
@@ -12,7 +14,25 @@ class Bot {
     i.left = false;
     i.duck = false;
     var jump = false;
+    final b = sim.boss;
+    final fight = b != null && b.active && h.x >= b.arenaL;
+    if (fight) {
+      final dx = b.x - h.x;
+      if (b.state == BossState.dizzy || b.dashing) {
+        // Give him room while he shakes it off and runs.
+        i.right = dx < 0 ? h.x < b.arenaR - 1 : false;
+        i.left = dx >= 0 && h.x > b.arenaL + 1.5;
+      } else if (!h.ground && h.vy < 2) {
+        // Steer onto his back on the way down.
+        i.right = dx > .25;
+        i.left = dx < -.25;
+      } else {
+        i.right = dx > 0;
+        i.left = dx < 0;
+      }
+    }
     if (h.ground) {
+      if (fight && b.state != BossState.dizzy && !b.dashing && (b.x - h.x).abs() < 2.5) jump = true;
       // Pit or wall ahead.
       for (final d in [.7, 1.1]) {
         if (lv.groundTop((h.x + d).floor()) < 0) jump = true;
@@ -35,6 +55,18 @@ class Bot {
           if (d < 2.2) i.duck = true;
         } else if (d < 1.4) {
           jump = true;
+        }
+      }
+      for (final p in sim.poops) {
+        final dx = p.x - h.x;
+        if (dx * p.vx >= 0) continue;
+        final d = dx.abs();
+        switch (p.kind) {
+          case PoopKind.roll:
+            if (d < 1.5) jump = true;
+          case PoopKind.fly:
+            if (d < 2.2) i.duck = true;
+          case PoopKind.arc:
         }
       }
       if (i.duck) jump = false;
