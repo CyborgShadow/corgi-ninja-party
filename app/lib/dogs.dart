@@ -10,6 +10,9 @@ enum Ears { pointy, floppy, round, long, bat, huge }
 
 enum Tail { curl, up, fluffy, nub, long }
 
+/// Something cute a dog wears.
+enum Wear { none, bandana, bow, collar, crown, sweater }
+
 class Breed {
   final String name; // the dog's name, shown in the house
   final String breed;
@@ -20,6 +23,9 @@ class Breed {
   final bool spots, mask, fluffy, saddle;
   final Color? head, ear; // head and ear colors when they differ from main / the usual
   final bool blaze, brows, pompoms; // white face stripe, eyebrow dots, poodle pompoms
+  final bool patches, beard, longHair, brindle; // big coat patches, wiry beard, feathered fur, soft stripes
+  final Wear wear;
+  final Color wearC;
   const Breed(
     this.name,
     this.breed, {
@@ -42,15 +48,55 @@ class Breed {
     this.blaze = false,
     this.brows = false,
     this.pompoms = false,
+    this.patches = false,
+    this.beard = false,
+    this.longHair = false,
+    this.brindle = false,
+    this.wear = Wear.none,
+    this.wearC = const Color(0xFFE8343F),
   });
+
+  /// A long, proud wiener dog (every boss is one).
+  const Breed.wiener(
+    this.name, {
+    this.bodyLen = 2.2,
+    this.legLen = .14,
+    required this.main,
+    required this.belly,
+    required this.accent,
+    this.spots = false,
+    this.brows = false,
+    this.patches = false,
+    this.beard = false,
+    this.longHair = false,
+    this.ear,
+    this.wear = Wear.none,
+    this.wearC = const Color(0xFFE8343F),
+  }) : breed = 'Wiener dog',
+       bodyH = .44,
+       headR = .28,
+       snout = .2,
+       ears = Ears.long,
+       tail = Tail.long,
+       mask = false,
+       fluffy = false,
+       saddle = false,
+       head = null,
+       blaze = false,
+       pompoms = false,
+       brindle = false;
+
+  bool get wiener => breed == 'Wiener dog';
 
   /// "Waffles the Beagle".
   String get title => '$name the $breed';
 }
 
 /// Stage n brings breeds[n] to your house. Every 5th stage (n % 5 == 4) is a
-/// wiener dog boss, who moves in after you beat them.
+/// wiener dog boss, who moves in after you beat them. The most famous dogs
+/// come first.
 const breeds = <Breed>[
+  // World 1: Sunny Park.
   Breed(
     'Mochi',
     'Shiba Inu',
@@ -95,20 +141,7 @@ const breeds = <Breed>[
     belly: Color(0xFFFFE3EE),
     accent: Color(0xFFFFB3D1),
   ),
-  Breed(
-    'Pickles',
-    'Wiener dog',
-    bodyLen: 2.2,
-    bodyH: .44,
-    legLen: .14,
-    headR: .28,
-    snout: .2,
-    ears: Ears.long,
-    tail: Tail.long,
-    main: Color(0xFFB5562B),
-    belly: Color(0xFFD9824E),
-    accent: Color(0xFF8A3A18),
-  ),
+  Breed.wiener('Pickles', main: Color(0xFFB5562B), belly: Color(0xFFD9824E), accent: Color(0xFF8A3A18)),
   Breed(
     'Blizzard',
     'Husky',
@@ -145,21 +178,8 @@ const breeds = <Breed>[
     belly: Color(0xFFF7DDB8),
     accent: Color(0xFFFFB3A0),
   ),
-  Breed(
-    'Pretzel',
-    'Wiener dog',
-    bodyLen: 2.2,
-    bodyH: .44,
-    legLen: .14,
-    headR: .28,
-    snout: .2,
-    ears: Ears.long,
-    tail: Tail.long,
-    brows: true,
-    main: Color(0xFF2E2420),
-    belly: Color(0xFFC9813F),
-    accent: Color(0xFF1C1512),
-  ),
+  Breed.wiener('Pretzel', brows: true, main: Color(0xFF2E2420), belly: Color(0xFFC9813F), accent: Color(0xFF1C1512)),
+  // World 2: Bamboo Grove.
   Breed(
     'Pepper',
     'Border Collie',
@@ -213,24 +233,1191 @@ const breeds = <Breed>[
     accent: Color(0xFF1E1A1A),
     head: Color(0xFF1E1A1A),
   ),
+  Breed.wiener('Pepperoni', main: Color(0xFFD9A066), belly: Color(0xFFF2CC94), accent: Color(0xFFA8642C)),
   Breed(
-    'Pepperoni',
-    'Wiener dog',
-    bodyLen: 2.2,
+    'Biscuit',
+    'Corgi',
+    bodyLen: 1.05,
     bodyH: .44,
-    legLen: .14,
+    legLen: .15,
+    headR: .25,
+    snout: .15,
+    ears: Ears.pointy,
+    tail: Tail.nub,
+    blaze: true,
+    main: Color(0xFFE58A3C),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFE58A3C),
+    wear: Wear.bandana,
+    wearC: Color(0xFF3FA9F5),
+  ),
+  Breed(
+    'Peanut',
+    'Labrador',
+    bodyLen: 1.05,
+    legLen: .28,
+    headR: .25,
+    snout: .18,
+    main: Color(0xFFF0C878),
+    belly: Color(0xFFF8DFAA),
+    accent: Color(0xFFDDAA58),
+    wear: Wear.collar,
+  ),
+  Breed(
+    'Muffin',
+    'Pomeranian',
+    bodyLen: .6,
+    bodyH: .4,
+    legLen: .13,
+    headR: .22,
+    snout: .07,
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    fluffy: true,
+    main: Color(0xFFF59A3E),
+    belly: Color(0xFFFFD6A6),
+    accent: Color(0xFFF59A3E),
+  ),
+  Breed(
+    'Nacho',
+    'German Shepherd',
+    bodyLen: 1.1,
+    legLen: .3,
+    headR: .25,
+    snout: .22,
+    ears: Ears.pointy,
+    tail: Tail.fluffy,
+    saddle: true,
+    main: Color(0xFFCB8A48),
+    belly: Color(0xFFEBC38C),
+    accent: Color(0xFF2A2220),
+  ),
+  Breed.wiener(
+    'Noodle',
+    brows: true,
+    main: Color(0xFF5E3626),
+    belly: Color(0xFFC98A55),
+    accent: Color(0xFF4A2A1C),
+    wear: Wear.collar,
+    wearC: Color(0xFF3FA9F5),
+  ),
+  // World 3: Lantern Rooftops.
+  Breed(
+    'Oreo',
+    'Boston Terrier',
+    bodyLen: .72,
+    bodyH: .4,
+    legLen: .2,
+    snout: .06,
+    ears: Ears.bat,
+    tail: Tail.nub,
+    blaze: true,
+    main: Color(0xFF2A2530),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFFFC0C8),
+  ),
+  Breed(
+    'Honey',
+    'Cocker Spaniel',
+    bodyLen: .85,
+    headR: .25,
+    snout: .14,
+    ears: Ears.long,
+    longHair: true,
+    main: Color(0xFFE6B46C),
+    belly: Color(0xFFF4D29C),
+    accent: Color(0xFFD69A4E),
+  ),
+  Breed(
+    'Butterbean',
+    'Bulldog',
+    bodyLen: .88,
+    bodyH: .5,
+    legLen: .16,
+    headR: .29,
+    snout: .04,
+    ears: Ears.round,
+    tail: Tail.nub,
+    patches: true,
+    main: Color(0xFFFFF7EE),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFD9A066),
+  ),
+  Breed(
+    'Sugar',
+    'Maltese',
+    bodyLen: .66,
+    bodyH: .38,
+    legLen: .13,
+    headR: .22,
+    snout: .08,
+    ears: Ears.long,
+    tail: Tail.fluffy,
+    longHair: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFF2ECF6),
+    wear: Wear.bow,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed.wiener(
+    'Churro',
+    spots: true,
+    main: Color(0xFF7A4A30),
+    belly: Color(0xFFC08A5A),
+    accent: Color(0xFFD8CCC0),
+    ear: Color(0xFF6A3E26),
+    bodyLen: 2.1,
+  ),
+  Breed(
+    'Fudge',
+    'Chocolate Lab',
+    bodyLen: 1.05,
+    legLen: .28,
+    headR: .25,
+    snout: .18,
+    main: Color(0xFF7A4A2E),
+    belly: Color(0xFF94603E),
+    accent: Color(0xFF66391F),
+    wear: Wear.bandana,
+    wearC: Color(0xFF3DBE6A),
+  ),
+  Breed(
+    'Miso',
+    'Akita',
+    bodyLen: 1.1,
+    bodyH: .48,
+    legLen: .3,
     headR: .28,
+    snout: .13,
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    fluffy: true,
+    mask: true,
+    main: Color(0xFFD9782F),
+    belly: Color(0xFFFFF6EA),
+    accent: Color(0xFFFFF6EA),
+  ),
+  Breed(
+    'Kiwi',
+    'Yorkie',
+    bodyLen: .62,
+    bodyH: .36,
+    legLen: .14,
+    headR: .21,
+    snout: .09,
+    ears: Ears.pointy,
+    saddle: true,
+    longHair: true,
+    main: Color(0xFFC99A5B),
+    belly: Color(0xFFE2BC84),
+    accent: Color(0xFF55637C),
+    wear: Wear.bow,
+  ),
+  Breed(
+    'Dumpling',
+    'Shih Tzu',
+    bodyLen: .7,
+    bodyH: .4,
+    legLen: .12,
+    headR: .25,
+    snout: .05,
+    ears: Ears.long,
+    tail: Tail.curl,
+    fluffy: true,
+    longHair: true,
+    blaze: true,
+    main: Color(0xFFF7EEE2),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFC98A4B),
+    head: Color(0xFFD9A066),
+    wear: Wear.bow,
+    wearC: Color(0xFFFFD23F),
+  ),
+  Breed.wiener(
+    'Meatball',
+    longHair: true,
+    main: Color(0xFFA8481E),
+    belly: Color(0xFFC8683A),
+    accent: Color(0xFF8A3A18),
+    wear: Wear.bandana,
+    wearC: Color(0xFF3DBE6A),
+  ),
+  // World 4: Seaside Boardwalk.
+  Breed(
+    'Sprinkles',
+    'Bichon Frise',
+    bodyLen: .7,
+    bodyH: .44,
+    legLen: .16,
+    headR: .25,
+    snout: .07,
+    ears: Ears.floppy,
+    tail: Tail.curl,
+    fluffy: true,
+    pompoms: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFF4EEF8),
+    wear: Wear.bandana,
+    wearC: Color(0xFFFF8FB1),
+  ),
+  Breed(
+    'Bagel',
+    'Basset Hound',
+    bodyLen: 1.35,
+    bodyH: .46,
+    legLen: .13,
+    headR: .27,
+    snout: .18,
+    ears: Ears.long,
+    saddle: true,
+    blaze: true,
+    main: Color(0xFFD08A48),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF2E2420),
+  ),
+  Breed(
+    'Jellybean',
+    'Greyhound',
+    bodyLen: 1.1,
+    bodyH: .34,
+    legLen: .38,
+    headR: .2,
+    snout: .2,
+    tail: Tail.long,
+    main: Color(0xFFA8A0B8),
+    belly: Color(0xFFE6E2EE),
+    accent: Color(0xFF8E86A0),
+    wear: Wear.sweater,
+    wearC: Color(0xFFFF6B2C),
+  ),
+  Breed(
+    'Licorice',
+    'Newfoundland',
+    bodyLen: 1.2,
+    bodyH: .56,
+    legLen: .28,
+    headR: .3,
+    snout: .14,
+    tail: Tail.fluffy,
+    fluffy: true,
+    main: Color(0xFF2E2934),
+    belly: Color(0xFF3F3947),
+    accent: Color(0xFF2E2934),
+  ),
+  Breed.wiener(
+    'Baguette',
+    beard: true,
+    main: Color(0xFF8A7A68),
+    belly: Color(0xFFCDBDA4),
+    accent: Color(0xFF5A4A3A),
+    wear: Wear.collar,
+    wearC: Color(0xFFFF6B2C),
+  ),
+  Breed(
+    'Cupcake',
+    'Old English Sheepdog',
+    bodyLen: 1.05,
+    bodyH: .54,
+    legLen: .22,
+    headR: .29,
+    snout: .1,
+    tail: Tail.nub,
+    fluffy: true,
+    saddle: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF8A90A2),
+  ),
+  Breed(
+    'Popcorn',
+    'Westie',
+    bodyLen: .75,
+    bodyH: .4,
+    legLen: .16,
+    headR: .24,
+    snout: .1,
+    ears: Ears.pointy,
+    beard: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFF0E8E0),
+  ),
+  Breed(
+    'Gnocchi',
+    'Great Dane',
+    bodyLen: 1.3,
+    bodyH: .46,
+    legLen: .44,
+    headR: .27,
+    snout: .22,
+    tail: Tail.long,
+    main: Color(0xFF6E7A92),
+    belly: Color(0xFF8C98B0),
+    accent: Color(0xFF5A6478),
+    wear: Wear.collar,
+    wearC: Color(0xFFFFD23F),
+  ),
+  Breed(
+    'Peaches',
+    'Boxer',
+    bodyLen: .95,
+    bodyH: .46,
+    legLen: .3,
+    headR: .26,
+    snout: .08,
+    tail: Tail.nub,
+    mask: true,
+    blaze: true,
+    main: Color(0xFFD9944A),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF2E2622),
+  ),
+  Breed.wiener(
+    'Slinky',
+    bodyLen: 2.35,
+    main: Color(0xFFF0D8A8),
+    belly: Color(0xFFFFF0D0),
+    accent: Color(0xFFD4B07A),
+    wear: Wear.sweater,
+    wearC: Color(0xFF3FA9F5),
+  ),
+  // World 5: Pumpkin Orchard.
+  Breed(
+    'Cookie',
+    'Cavalier',
+    bodyLen: .8,
+    bodyH: .4,
+    legLen: .18,
+    headR: .25,
+    snout: .09,
+    ears: Ears.long,
+    tail: Tail.fluffy,
+    patches: true,
+    longHair: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFC8642E),
+  ),
+  Breed(
+    'Sesame',
+    'Schnauzer',
+    bodyLen: .8,
+    bodyH: .42,
+    legLen: .22,
+    headR: .23,
+    snout: .17,
+    tail: Tail.nub,
+    beard: true,
+    main: Color(0xFF8A8A98),
+    belly: Color(0xFFE0E0E8),
+    accent: Color(0xFF6A6A78),
+  ),
+  Breed(
+    'Cinnamon',
+    'Irish Setter',
+    bodyLen: 1.05,
+    bodyH: .4,
+    legLen: .3,
+    headR: .23,
     snout: .2,
     ears: Ears.long,
-    tail: Tail.long,
-    main: Color(0xFFD9A066),
-    belly: Color(0xFFF2CC94),
-    accent: Color(0xFFA8642C),
+    tail: Tail.fluffy,
+    longHair: true,
+    main: Color(0xFFB5462A),
+    belly: Color(0xFFC85E3A),
+    accent: Color(0xFF9E3A22),
   ),
+  Breed(
+    'Cocoa',
+    'Rottweiler',
+    bodyLen: 1.05,
+    bodyH: .5,
+    legLen: .28,
+    headR: .28,
+    snout: .14,
+    tail: Tail.nub,
+    brows: true,
+    main: Color(0xFF2A2224),
+    belly: Color(0xFFC0702E),
+    accent: Color(0xFF2A2224),
+    wear: Wear.collar,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed.wiener(
+    'Corndog',
+    bodyLen: 2.05,
+    main: Color(0xFFD8902E),
+    belly: Color(0xFFF2BE68),
+    accent: Color(0xFFB8701E),
+    wear: Wear.bandana,
+    wearC: Color(0xFF7B6CFF),
+  ),
+  Breed(
+    'Crumpet',
+    'Papillon',
+    bodyLen: .62,
+    bodyH: .34,
+    legLen: .17,
+    headR: .2,
+    snout: .1,
+    ears: Ears.huge,
+    tail: Tail.fluffy,
+    patches: true,
+    blaze: true,
+    longHair: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF9A5A34),
+    head: Color(0xFF9A5A34),
+  ),
+  Breed(
+    'Chestnut',
+    'Doberman',
+    bodyLen: 1.0,
+    bodyH: .38,
+    legLen: .36,
+    headR: .22,
+    snout: .22,
+    ears: Ears.pointy,
+    tail: Tail.nub,
+    brows: true,
+    main: Color(0xFF7A3A28),
+    belly: Color(0xFFD08A4A),
+    accent: Color(0xFF7A3A28),
+  ),
+  Breed(
+    'Blackberry',
+    'Black Lab',
+    bodyLen: 1.05,
+    legLen: .28,
+    headR: .25,
+    snout: .18,
+    main: Color(0xFF2B2730),
+    belly: Color(0xFF3C3642),
+    accent: Color(0xFF2B2730),
+    wear: Wear.bandana,
+    wearC: Color(0xFFFFD23F),
+  ),
+  Breed(
+    'Nutmeg',
+    'Jack Russell',
+    bodyLen: .78,
+    bodyH: .38,
+    legLen: .2,
+    headR: .22,
+    snout: .14,
+    patches: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFC8823E),
+  ),
+  Breed.wiener(
+    'Pumpernickel',
+    spots: true,
+    brows: true,
+    main: Color(0xFF2E2A34),
+    belly: Color(0xFFC9813F),
+    accent: Color(0xFFA8A8BC),
+    ear: Color(0xFF2E2A34),
+    wear: Wear.bow,
+    wearC: Color(0xFF9F8CFF),
+  ),
+  // World 6: Snowball Hills.
+  Breed(
+    'Fondue',
+    'Saint Bernard',
+    bodyLen: 1.25,
+    bodyH: .56,
+    legLen: .3,
+    headR: .32,
+    snout: .14,
+    tail: Tail.fluffy,
+    saddle: true,
+    blaze: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFB85A2E),
+    head: Color(0xFFB85A2E),
+    wear: Wear.collar,
+  ),
+  Breed(
+    'Snowcone',
+    'Malamute',
+    bodyLen: 1.15,
+    bodyH: .5,
+    legLen: .3,
+    headR: .28,
+    snout: .15,
+    ears: Ears.pointy,
+    tail: Tail.fluffy,
+    fluffy: true,
+    mask: true,
+    blaze: true,
+    main: Color(0xFF5E5866),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFFFFFFF),
+  ),
+  Breed(
+    'Pebbles',
+    'Australian Shepherd',
+    bodyLen: .95,
+    legLen: .26,
+    headR: .24,
+    snout: .17,
+    tail: Tail.nub,
+    spots: true,
+    blaze: true,
+    longHair: true,
+    main: Color(0xFFAAB6CA),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF3A3F52),
+  ),
+  Breed(
+    'Caramel',
+    'Sheltie',
+    bodyLen: .8,
+    bodyH: .4,
+    legLen: .22,
+    headR: .21,
+    snout: .19,
+    tail: Tail.fluffy,
+    fluffy: true,
+    blaze: true,
+    main: Color(0xFFD08A3C),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFB87030),
+  ),
+  Breed.wiener(
+    'Marshmallow',
+    longHair: true,
+    main: Color(0xFFF8EAD6),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFE4CBA8),
+    wear: Wear.sweater,
+  ),
+  Breed(
+    'Wonton',
+    'Pekingese',
+    bodyLen: .62,
+    bodyH: .38,
+    legLen: .1,
+    headR: .24,
+    snout: .04,
+    ears: Ears.long,
+    tail: Tail.fluffy,
+    fluffy: true,
+    longHair: true,
+    mask: true,
+    main: Color(0xFFE8B878),
+    belly: Color(0xFFF5D8A8),
+    accent: Color(0xFF3A2A22),
+  ),
+  Breed(
+    'Gravy',
+    'Bloodhound',
+    bodyLen: 1.15,
+    bodyH: .46,
+    legLen: .28,
+    headR: .28,
+    snout: .22,
+    ears: Ears.long,
+    saddle: true,
+    main: Color(0xFFB8622E),
+    belly: Color(0xFFCC7A40),
+    accent: Color(0xFF3A2420),
+    ear: Color(0xFF9E5024),
+  ),
+  Breed(
+    'Earl Grey',
+    'Weimaraner',
+    bodyLen: 1.05,
+    bodyH: .4,
+    legLen: .32,
+    headR: .23,
+    snout: .22,
+    main: Color(0xFFA8A4AC),
+    belly: Color(0xFFC2BEC6),
+    accent: Color(0xFF908C94),
+    wear: Wear.collar,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed(
+    'Gumdrop',
+    'Bull Terrier',
+    bodyLen: .9,
+    bodyH: .48,
+    legLen: .22,
+    headR: .27,
+    snout: .2,
+    ears: Ears.pointy,
+    patches: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF3A3236),
+  ),
+  Breed.wiener(
+    'Frankfurter',
+    beard: true,
+    main: Color(0xFFB8603A),
+    belly: Color(0xFFD48C5C),
+    accent: Color(0xFF8A3A18),
+    wear: Wear.collar,
+    wearC: Color(0xFF3DBE6A),
+  ),
+  // World 7: Cactus Canyon.
+  Breed(
+    'Bao',
+    'Chow Chow',
+    bodyLen: .9,
+    bodyH: .5,
+    legLen: .2,
+    headR: .29,
+    snout: .07,
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    fluffy: true,
+    main: Color(0xFFF2DDB4),
+    belly: Color(0xFFFFF1D6),
+    accent: Color(0xFFE2C496),
+  ),
+  Breed(
+    'Butterscotch',
+    'Goldendoodle',
+    bodyLen: 1.0,
+    bodyH: .46,
+    legLen: .26,
+    headR: .27,
+    snout: .1,
+    tail: Tail.fluffy,
+    fluffy: true,
+    main: Color(0xFFE8B478),
+    belly: Color(0xFFF2CFA0),
+    accent: Color(0xFFD99A58),
+    wear: Wear.bandana,
+    wearC: Color(0xFF22B8CF),
+  ),
+  Breed(
+    'Snickerdoodle',
+    'Labradoodle',
+    bodyLen: 1.0,
+    bodyH: .46,
+    legLen: .26,
+    headR: .27,
+    snout: .1,
+    tail: Tail.fluffy,
+    fluffy: true,
+    main: Color(0xFF8A5A3A),
+    belly: Color(0xFFA87250),
+    accent: Color(0xFF704428),
+    wear: Wear.collar,
+    wearC: Color(0xFF22B8CF),
+  ),
+  Breed(
+    'Biscotti',
+    'Springer Spaniel',
+    bodyLen: .95,
+    legLen: .26,
+    headR: .24,
+    snout: .17,
+    ears: Ears.long,
+    tail: Tail.nub,
+    patches: true,
+    longHair: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF6A3A24),
+  ),
+  Breed.wiener(
+    'Burrito',
+    patches: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFC8823E),
+    ear: Color(0xFFC8823E),
+    wear: Wear.bandana,
+    wearC: Color(0xFFFFC928),
+  ),
+  Breed(
+    'Tater Tot',
+    'Cardigan Corgi',
+    bodyLen: 1.1,
+    bodyH: .44,
+    legLen: .15,
+    headR: .25,
+    snout: .15,
+    ears: Ears.pointy,
+    tail: Tail.fluffy,
+    blaze: true,
+    brows: true,
+    main: Color(0xFF2E2622),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF2E2622),
+    head: Color(0xFF2E2622),
+  ),
+  Breed(
+    'Cheerio',
+    'Pit Bull',
+    bodyLen: .95,
+    bodyH: .5,
+    legLen: .26,
+    headR: .28,
+    snout: .14,
+    brindle: true,
+    blaze: true,
+    main: Color(0xFFB8814E),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF5A3A28),
+    wear: Wear.bandana,
+    wearC: Color(0xFF9F8CFF),
+  ),
+  Breed(
+    'Pistachio',
+    'Keeshond',
+    bodyLen: .85,
+    bodyH: .48,
+    legLen: .2,
+    headR: .25,
+    snout: .12,
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    fluffy: true,
+    saddle: true,
+    main: Color(0xFFB4B4AC),
+    belly: Color(0xFFE8E8E0),
+    accent: Color(0xFF4A4A4A),
+  ),
+  Breed(
+    'Sushi',
+    'Shiba Inu',
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    brows: true,
+    main: Color(0xFF2E2622),
+    belly: Color(0xFFF5E6D0),
+    accent: Color(0xFF2E2622),
+    wear: Wear.bandana,
+    wearC: Color(0xFFE8343F),
+  ),
+  Breed.wiener(
+    'Tamale',
+    longHair: true,
+    bodyLen: 2.1,
+    main: Color(0xFF6A3A24),
+    belly: Color(0xFF8E5838),
+    accent: Color(0xFF4A2414),
+    wear: Wear.bandana,
+    wearC: Color(0xFFFF6B2C),
+  ),
+  // World 8: Mushroom Woods.
+  Breed(
+    'Hazelnut',
+    'Vizsla',
+    bodyLen: 1.0,
+    bodyH: .4,
+    legLen: .32,
+    headR: .22,
+    snout: .2,
+    tail: Tail.long,
+    main: Color(0xFFC8703A),
+    belly: Color(0xFFD88A50),
+    accent: Color(0xFFB0602E),
+  ),
+  Breed(
+    'Lollipop',
+    'Toy Poodle',
+    bodyLen: .66,
+    bodyH: .38,
+    legLen: .2,
+    headR: .21,
+    snout: .12,
+    ears: Ears.long,
+    tail: Tail.fluffy,
+    fluffy: true,
+    pompoms: true,
+    main: Color(0xFFF2B880),
+    belly: Color(0xFFF8D2A8),
+    accent: Color(0xFFE8A060),
+  ),
+  Breed(
+    'Olive',
+    'Poodle',
+    bodyLen: .95,
+    legLen: .34,
+    headR: .24,
+    snout: .17,
+    ears: Ears.long,
+    tail: Tail.fluffy,
+    fluffy: true,
+    pompoms: true,
+    main: Color(0xFF34303E),
+    belly: Color(0xFF443E50),
+    accent: Color(0xFF34303E),
+    wear: Wear.collar,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed(
+    'Raisin',
+    'Pug',
+    snout: .06,
+    ears: Ears.round,
+    tail: Tail.curl,
+    mask: true,
+    main: Color(0xFF34303A),
+    belly: Color(0xFF444050),
+    accent: Color(0xFF1E1A22),
+    wear: Wear.bandana,
+    wearC: Color(0xFFFFD23F),
+  ),
+  Breed.wiener('Truffle', brows: true, main: Color(0xFFB8988C), belly: Color(0xFFDCC4B4), accent: Color(0xFF9A7A70), wear: Wear.bow),
+  Breed(
+    'Mango',
+    'Basenji',
+    bodyLen: .85,
+    bodyH: .38,
+    legLen: .28,
+    headR: .21,
+    snout: .15,
+    ears: Ears.huge,
+    tail: Tail.curl,
+    blaze: true,
+    main: Color(0xFFC8682E),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFFFB3A0),
+  ),
+  Breed(
+    'Snowflake',
+    'Pomeranian',
+    bodyLen: .6,
+    bodyH: .4,
+    legLen: .13,
+    headR: .22,
+    snout: .07,
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    fluffy: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFEAF4FF),
+    wear: Wear.bow,
+    wearC: Color(0xFF3FA9F5),
+  ),
+  Breed(
+    'Brownie',
+    'Chihuahua',
+    bodyLen: .6,
+    bodyH: .32,
+    legLen: .18,
+    headR: .2,
+    snout: .08,
+    ears: Ears.huge,
+    tail: Tail.fluffy,
+    longHair: true,
+    brows: true,
+    main: Color(0xFF5E3A2C),
+    belly: Color(0xFFC8946A),
+    accent: Color(0xFFFFB3A0),
+    wear: Wear.sweater,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed(
+    'Ramen',
+    'Afghan Hound',
+    bodyLen: 1.05,
+    bodyH: .44,
+    legLen: .36,
+    headR: .2,
+    snout: .22,
+    ears: Ears.long,
+    tail: Tail.curl,
+    longHair: true,
+    fluffy: true,
+    main: Color(0xFFEAC994),
+    belly: Color(0xFFF6E0B8),
+    accent: Color(0xFFCFA66A),
+    head: Color(0xFFCFA66A),
+  ),
+  Breed.wiener(
+    'Spaghetti',
+    brows: true,
+    main: Color(0xFF6E7486),
+    belly: Color(0xFFD09A60),
+    accent: Color(0xFF4E5466),
+    wear: Wear.sweater,
+    wearC: Color(0xFFFFC928),
+  ),
+  // World 9: Candy Clouds.
+  Breed(
+    'Gumball',
+    'Havanese',
+    bodyLen: .72,
+    bodyH: .42,
+    legLen: .16,
+    headR: .24,
+    snout: .08,
+    ears: Ears.long,
+    tail: Tail.curl,
+    fluffy: true,
+    longHair: true,
+    main: Color(0xFFD8C2AE),
+    belly: Color(0xFFF5EEE6),
+    accent: Color(0xFFB09A88),
+    wear: Wear.bow,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed(
+    'Marzipan',
+    'Whippet',
+    bodyLen: .95,
+    bodyH: .32,
+    legLen: .32,
+    headR: .19,
+    snout: .19,
+    tail: Tail.long,
+    patches: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFD8A878),
+    wear: Wear.collar,
+    wearC: Color(0xFF7B6CFF),
+  ),
+  Breed(
+    'Sundae',
+    'Spotty mutt',
+    bodyLen: .9,
+    legLen: .24,
+    headR: .25,
+    snout: .14,
+    patches: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF2E2A30),
+    wear: Wear.bandana,
+  ),
+  Breed(
+    'Taffy',
+    'Australian Shepherd',
+    bodyLen: .95,
+    legLen: .26,
+    headR: .24,
+    snout: .17,
+    tail: Tail.nub,
+    spots: true,
+    blaze: true,
+    longHair: true,
+    main: Color(0xFFE2B49C),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF9A4A2E),
+  ),
+  Breed.wiener(
+    'Bubblegum',
+    patches: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF2E2420),
+    ear: Color(0xFF2E2420),
+    wear: Wear.bow,
+    wearC: Color(0xFFFF5FA2),
+  ),
+  Breed(
+    'Sherbet',
+    'Collie',
+    bodyLen: 1.05,
+    bodyH: .44,
+    legLen: .3,
+    headR: .22,
+    snout: .24,
+    tail: Tail.fluffy,
+    fluffy: true,
+    blaze: true,
+    main: Color(0xFFD8963E),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFB87632),
+  ),
+  Breed(
+    'Macaron',
+    'French Bulldog',
+    bodyLen: .75,
+    bodyH: .44,
+    snout: .05,
+    ears: Ears.bat,
+    tail: Tail.nub,
+    main: Color(0xFFF2DEC0),
+    belly: Color(0xFFFFF4E4),
+    accent: Color(0xFFFFC0C8),
+    wear: Wear.bow,
+    wearC: Color(0xFFFF8FB1),
+  ),
+  Breed(
+    'Pancake',
+    'Golden Retriever',
+    bodyLen: 1.05,
+    legLen: .3,
+    tail: Tail.fluffy,
+    fluffy: true,
+    main: Color(0xFFF6E2B8),
+    belly: Color(0xFFFFF2D8),
+    accent: Color(0xFFE8C88E),
+    wear: Wear.bandana,
+    wearC: Color(0xFF3DBE6A),
+  ),
+  Breed(
+    'Gingersnap',
+    'Husky',
+    ears: Ears.pointy,
+    tail: Tail.curl,
+    mask: true,
+    blaze: true,
+    main: Color(0xFFC8703A),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFFFFFFF),
+  ),
+  Breed.wiener(
+    'Cannoli',
+    beard: true,
+    main: Color(0xFFE0C088),
+    belly: Color(0xFFF5E2B8),
+    accent: Color(0xFFC0A068),
+    wear: Wear.bow,
+    wearC: Color(0xFF22B8CF),
+  ),
+  // World 10: Starlight Skyway.
+  Breed(
+    'Moon Pie',
+    'Dalmatian',
+    legLen: .3,
+    spots: true,
+    main: Color(0xFFFFFFFF),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFF8A4A2E),
+    wear: Wear.collar,
+    wearC: Color(0xFF3FA9F5),
+  ),
+  Breed(
+    'Blueberry',
+    'Blue Heeler',
+    bodyLen: .9,
+    bodyH: .44,
+    legLen: .24,
+    headR: .24,
+    snout: .16,
+    ears: Ears.pointy,
+    tail: Tail.fluffy,
+    spots: true,
+    blaze: true,
+    main: Color(0xFF7A8AA4),
+    belly: Color(0xFFE8ECF4),
+    accent: Color(0xFF3A4458),
+  ),
+  Breed(
+    'Nougat',
+    'Leonberger',
+    bodyLen: 1.25,
+    bodyH: .56,
+    legLen: .3,
+    headR: .3,
+    snout: .14,
+    tail: Tail.fluffy,
+    fluffy: true,
+    mask: true,
+    main: Color(0xFFC8903E),
+    belly: Color(0xFFE0B068),
+    accent: Color(0xFF3A2A22),
+  ),
+  Breed(
+    "S'mores",
+    'Corgi mix',
+    bodyLen: 1.0,
+    bodyH: .44,
+    legLen: .15,
+    headR: .25,
+    snout: .14,
+    tail: Tail.up,
+    patches: true,
+    blaze: true,
+    main: Color(0xFF6A4632),
+    belly: Color(0xFFFFF4E4),
+    accent: Color(0xFF2E2622),
+    wear: Wear.bandana,
+    wearC: Color(0xFFFF6B2C),
+  ),
+  Breed.wiener(
+    'Linguine',
+    longHair: true,
+    brows: true,
+    main: Color(0xFF2A2228),
+    belly: Color(0xFFC07A3A),
+    accent: Color(0xFF1C1418),
+    wear: Wear.collar,
+    wearC: Color(0xFFFFD23F),
+  ),
+  Breed(
+    'Nori',
+    'Scottie',
+    bodyLen: .8,
+    bodyH: .42,
+    legLen: .14,
+    headR: .24,
+    snout: .16,
+    ears: Ears.pointy,
+    beard: true,
+    main: Color(0xFF2E2A34),
+    belly: Color(0xFF4A4452),
+    accent: Color(0xFF2E2A34),
+    wear: Wear.bandana,
+  ),
+  Breed(
+    'Cheesecake',
+    'Airedale',
+    bodyLen: .95,
+    bodyH: .44,
+    legLen: .32,
+    headR: .24,
+    snout: .2,
+    saddle: true,
+    beard: true,
+    main: Color(0xFFC8904E),
+    belly: Color(0xFFE2B47A),
+    accent: Color(0xFF2E2622),
+  ),
+  Breed(
+    'Meringue',
+    'Great Pyrenees',
+    bodyLen: 1.2,
+    bodyH: .56,
+    legLen: .3,
+    headR: .3,
+    snout: .14,
+    tail: Tail.fluffy,
+    fluffy: true,
+    main: Color(0xFFFFFDF6),
+    belly: Color(0xFFFFFFFF),
+    accent: Color(0xFFF0E2CC),
+    wear: Wear.bow,
+    wearC: Color(0xFF9F8CFF),
+  ),
+  Breed(
+    'Tiramisu',
+    'Scruffy mutt',
+    bodyLen: .9,
+    bodyH: .44,
+    legLen: .24,
+    headR: .25,
+    snout: .15,
+    patches: true,
+    beard: true,
+    main: Color(0xFFC2B29C),
+    belly: Color(0xFFE6DACA),
+    accent: Color(0xFF6A5444),
+    wear: Wear.collar,
+    wearC: Color(0xFFE8343F),
+  ),
+  Breed.wiener('Hot Dog', bodyLen: 2.4, main: Color(0xFFC0582C), belly: Color(0xFFE08A54), accent: Color(0xFF8A3A18), wear: Wear.crown),
 ];
 
-/// The dog stage n brings home (any n; wraps around the list).
-Breed breedAt(int i) => breeds[i % breeds.length];
+/// The dog stage n brings home (clamped to the list).
+Breed breedAt(int i) => breeds[i.clamp(0, breeds.length - 1)];
 
 /// The wiener dog bosses: stage 5 and stage 10 of every world (index into [breeds]).
 final bossBreed = [for (var n = 4; n < 100; n += 5) n];
@@ -248,7 +1435,12 @@ Rect dogBounds(Breed b) {
     Ears.round => r * .05,
     _ => b.pompoms ? r * .55 : 0.0,
   };
-  final top = -(b.legLen + b.bodyH + r * .5 + r * .95 + up);
+  final hat = switch (b.wear) {
+    Wear.crown => r * .75,
+    Wear.bow => r * .25,
+    _ => 0.0,
+  };
+  final top = -(b.legLen + b.bodyH + r * .5 + r * .95 + math.max(up, hat));
   final back = switch (b.tail) {
     Tail.curl => .08,
     Tail.up => .2,
@@ -472,6 +1664,15 @@ class _Dog {
         c.drawPath(p, fill(x > 0 ? b.belly : b.main));
       }
     }
+    if (b.longHair && !wet) {
+      // Feathered fur: a wavy fringe under the belly.
+      final n = math.max(3, ((l - h * .8) / .16).round());
+      final fw = (l - h * .8) / n;
+      for (var k = 0; k < n; k++) {
+        final x = -l / 2 + h * .4 + fw * (k + .5);
+        c.drawOval(Rect.fromCenter(center: Offset(x, bot - h * .02), width: fw * 1.35, height: h * .46), fill(_shade(b.main, .05)));
+      }
+    }
     c.drawRRect(body, main);
     c.save();
     c.clipRRect(body);
@@ -480,6 +1681,20 @@ class _Dog {
     c.drawOval(Rect.fromLTRB(l / 2 - h * .7, top + h * .28, l / 2 + h * .25, bot + h * .1), fill(b.belly));
     if (b.saddle) {
       c.drawOval(Rect.fromLTRB(-l * .62, top - h * .35, l * .28, top + h * .72), fill(b.accent));
+    }
+    if (b.brindle) {
+      for (var k = 0; k < 8; k++) {
+        final x = -l * .46 + k * l * .125 + h * .1;
+        c.drawLine(
+          Offset(x, top + h * .04),
+          Offset(x - h * .2, top + h * .7),
+          stroke(b.accent.withAlpha(110), h * .075)..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+    if (b.patches) {
+      c.drawOval(Rect.fromCenter(center: Offset(-l * .2, top + h * .22), width: l * .42, height: h * .8), fill(b.accent));
+      c.drawOval(Rect.fromCenter(center: Offset(l * .2, top + h * .02), width: l * .2, height: h * .5), fill(b.accent));
     }
     if (b.spots) {
       for (final s in const [
@@ -493,6 +1708,18 @@ class _Dog {
         (.02, .04, .04),
       ]) {
         c.drawCircle(Offset(l * s.$1, top + h * s.$2), s.$3, fill(b.accent));
+      }
+    }
+    if (b.wear == Wear.sweater) {
+      // A cozy stripy sweater around the middle.
+      final x0 = long ? -l * .3 : -l * .28, x1 = long ? l * .22 : l * .3;
+      c.drawRect(Rect.fromLTRB(x0, top - .1, x1, bot + .1), fill(b.wearC));
+      final light = fill(Color.lerp(b.wearC, const Color(0xFFFFFFFF), .6)!);
+      for (var k = 1; k < 3; k++) {
+        c.drawRect(Rect.fromLTRB(x0, top + h * (k * .3), x1, top + h * (k * .3 + .1)), light);
+      }
+      for (final x in [x0, x1]) {
+        c.drawRect(Rect.fromLTRB(x - .025, top - .1, x + .025, bot + .1), fill(_shade(b.wearC, .2)));
       }
     }
     if (wet) {
@@ -637,6 +1864,12 @@ class _Dog {
       c.drawCircle(haunch + Offset(-h * .2, -h * .3), h * .3, fill(b.accent));
       c.restore();
     }
+    if (b.patches) {
+      c.save();
+      c.clipPath(Path()..addOval(Rect.fromCircle(center: haunch, radius: h * .36)));
+      c.drawCircle(haunch + Offset(-h * .15, -h * .2), h * .32, fill(b.accent));
+      c.restore();
+    }
     if (b.spots) c.drawCircle(haunch + Offset(h * .08, -h * .05), .045, fill(b.accent));
     final head = map(Offset(l / 2 - r * .1, -h - r * (long ? .2 : .45)));
     c.save();
@@ -711,6 +1944,9 @@ class _Dog {
         ..close();
       c.drawPath(p, fill(b.belly));
     }
+    if (b.patches) {
+      c.drawOval(Rect.fromCenter(center: Offset(r * .3, -r * .28), width: r * .78, height: r * .72), fill(b.accent));
+    }
     if (b.spots) {
       c.drawCircle(Offset(-r * .35, -r * .45), r * .14, fill(b.accent));
       c.drawCircle(Offset(-r * .05, r * .45), r * .11, fill(b.accent));
@@ -733,12 +1969,27 @@ class _Dog {
     }
     _mud(c, [Offset(-r * .4, -r * .2)], r * .28, headRect);
     c.restore();
+    if (b.wear == Wear.bandana || b.wear == Wear.collar) _neckWear(c, r);
 
     // Muzzle.
     final mx1 = r * .95 + b.snout;
     final muzzle = RRect.fromRectAndRadius(Rect.fromLTRB(r * .15, -r * .14, mx1, r * .62), Radius.circular(r * .38));
     final mcol = maskDark ? b.accent : (b.blaze || b.mask || b.belly != b.main ? b.belly : _shade(b.main, -.0));
     c.drawRRect(muzzle, fill(mcol == headC ? Color.lerp(headC, const Color(0xFFFFFFFF), .35)! : mcol));
+    if (b.beard) {
+      // A wiry beard and bushy brows.
+      final bc = b.belly == headC ? Color.lerp(headC, const Color(0xFFFFFFFF), .45)! : b.belly;
+      for (var k = 0; k < 4; k++) {
+        final x = r * .3 + (mx1 - r * .4) * k / 3;
+        c.drawCircle(Offset(x, r * .66 + (k.isOdd ? r * .06 : 0)), r * .2, fill(bc));
+      }
+      final brow = Path()
+        ..moveTo(r * .02, -r * .4)
+        ..quadraticBezierTo(r * .4, -r * .7, r * .76, -r * .36)
+        ..quadraticBezierTo(r * .4, -r * .46, r * .02, -r * .4)
+        ..close();
+      c.drawPath(brow, fill(bc));
+    }
     if (b.brows) {
       final bc = headC == b.main ? b.belly : b.main;
       c.drawOval(Rect.fromCenter(center: Offset(r * .32, -r * .48), width: r * .3, height: r * .2), fill(bc));
@@ -789,7 +2040,8 @@ class _Dog {
     final big = b.snout < .1 ? 1.22 : 1.0;
     final e = Offset(r * .36, -r * .18);
     final ew2 = r * .3 * big, eh2 = r * .36 * big;
-    final lid = stroke(_dark(headC) && !b.blaze ? const Color(0xFFFFE9C8) : ink, r * .085);
+    final eyeBg = b.patches ? b.accent : headC;
+    final lid = stroke(_dark(eyeBg) && !b.blaze ? const Color(0xFFFFE9C8) : ink, r * .085);
     if (sleep || blink) {
       c.drawArc(Rect.fromCenter(center: e, width: ew2 * 1.1, height: eh2 * .6), .1, math.pi - .2, false, lid);
     } else if (pose == DogPose.happy || pose == DogPose.hop && math.sin(_frac(t * 1.5) * math.pi) > .3) {
@@ -813,10 +2065,10 @@ class _Dog {
       c.drawCircle(e, ew2 * .72, fill(const Color(0xFFFFFFFF)));
       c.drawPath(p, stroke(ink, r * .05));
     } else {
-      if (_dark(headC)) {
+      if (_dark(eyeBg)) {
         c.drawOval(
           Rect.fromCenter(center: e, width: ew2 * 1.35, height: eh2 * 1.3),
-          fill(Color.lerp(headC, const Color(0xFFFFFFFF), .45)!),
+          fill(Color.lerp(eyeBg, const Color(0xFFFFFFFF), .45)!),
         );
       }
       c.drawOval(Rect.fromCenter(center: e, width: ew2, height: eh2), fill(ink));
@@ -836,7 +2088,8 @@ class _Dog {
     // Droopy ears hang over the side of the head.
     if (droopy && b.ears != Ears.round) {
       final longEar = b.ears == Ears.long;
-      final w = r * (longEar ? .62 : .66), hh = r * (longEar ? 1.45 : 1.05) * (wet ? 1.08 : 1);
+      final feathered = b.longHair && !wet;
+      final w = r * (longEar ? .62 : .66), hh = r * (longEar ? 1.45 : 1.05) * (wet ? 1.08 : 1) * (feathered ? 1.15 : 1);
       c.save();
       c.translate(-r * .32, -r * .62);
       var rot = .12;
@@ -861,6 +2114,11 @@ class _Dog {
           ..cubicTo(w * .5, hh, w * .6, hh * .3, w * .4, 0)
           ..close();
         c.drawPath(p, fill(earC));
+        if (feathered) {
+          for (var k = 0; k < 3; k++) {
+            c.drawCircle(Offset(-w * .32 + k * w * .32, hh - w * .08 + (k == 1 ? w * .08 : 0)), w * .27, fill(earC));
+          }
+        }
         if (b.spots) c.drawCircle(Offset(0, hh * .5), w * .18, fill(const Color(0xFFFFFFFF)));
       }
       c.restore();
@@ -876,6 +2134,74 @@ class _Dog {
       c.drawPath(p, fill(earC));
       c.restore();
     }
+    if (b.wear == Wear.bow) _bow(c, r);
+    if (b.wear == Wear.crown) _crown(c, r);
+  }
+
+  void _neckWear(Canvas c, double r) {
+    final col = b.wearC;
+    final tuck = sleep ? .7 : 1.0;
+    if (b.wear == Wear.bandana) {
+      final p = Path()
+        ..moveTo(-r * .86, r * .46)
+        ..quadraticBezierTo(-r * .1, r * 1.02, r * .7, r * .62)
+        ..lineTo(-r * .08, r * (.8 + .95 * tuck))
+        ..close();
+      c.drawPath(p, fill(col));
+      for (final o in [Offset(-r * .3, r * .98), Offset(r * .16, r * .96), Offset(-r * .08, r * (.9 + .5 * tuck))]) {
+        c.drawCircle(o, r * .08, fill(const Color(0xBBFFFFFF)));
+      }
+    } else {
+      final band = Path()
+        ..moveTo(-r * .76, r * .52)
+        ..quadraticBezierTo(-r * .1, r * 1.08, r * .6, r * .7);
+      c.drawPath(band, stroke(col, r * .24)..strokeCap = StrokeCap.round);
+      c.drawCircle(Offset(-r * .1, r * 1.04), r * .17, fill(const Color(0xFFFFD23F)));
+      c.drawCircle(Offset(-r * .14, r * 1.0), r * .06, fill(const Color(0x88FFFFFF)));
+    }
+  }
+
+  void _bow(Canvas c, double r) {
+    final col = b.wearC;
+    c.save();
+    c.translate(-r * .02, -r * .86);
+    c.rotate(-.3);
+    final wing = Path()
+      ..moveTo(0, 0)
+      ..lineTo(-r * .5, -r * .32)
+      ..quadraticBezierTo(-r * .62, 0, -r * .5, r * .32)
+      ..close();
+    c.drawPath(wing, fill(col));
+    c.save();
+    c.scale(-1, 1);
+    c.drawPath(wing, fill(col));
+    c.restore();
+    c.drawCircle(Offset.zero, r * .15, fill(_shade(col, .18)));
+    c.drawCircle(Offset(-r * .28, -r * .08), r * .06, fill(const Color(0x77FFFFFF)));
+    c.restore();
+  }
+
+  void _crown(Canvas c, double r) {
+    c.save();
+    c.translate(-r * .02, -r * .74);
+    c.rotate(-.12);
+    final w = r * 1.2, hh = r * .82;
+    final p = Path()
+      ..moveTo(-w / 2, 0)
+      ..lineTo(-w / 2, -hh * .75)
+      ..lineTo(-w / 4, -hh * .38)
+      ..lineTo(0, -hh)
+      ..lineTo(w / 4, -hh * .38)
+      ..lineTo(w / 2, -hh * .75)
+      ..lineTo(w / 2, 0)
+      ..close();
+    c.drawPath(p, fill(const Color(0xFFFFC928)));
+    c.drawPath(p, stroke(const Color(0xFFE08A00), r * .05));
+    for (final x in [-w / 2, 0.0, w / 2]) {
+      c.drawCircle(Offset(x, x == 0 ? -hh : -hh * .75), r * .07, fill(const Color(0xFFFFF4C0)));
+    }
+    c.drawCircle(Offset(0, -hh * .25), r * .09, fill(b.wearC));
+    c.restore();
   }
 
   void _erectEar(Canvas c, double w, double h, bool far) {
@@ -994,7 +2320,7 @@ class DogArt extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size(size, size * .9), painter: _DogPainter(breeds[breed % breeds.length], pose, facing, time, dirt, silhouette));
+      CustomPaint(size: Size(size, size * .9), painter: _DogPainter(breedAt(breed), pose, facing, time, dirt, silhouette));
 }
 
 class _DogPainter extends CustomPainter {
