@@ -10,8 +10,43 @@ import '../dogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// "3 of 15 friends moved in".
+/// "3 of 100 friends moved in".
 String houseFriendsLabel(int dogs) => '${dogs.clamp(0, breeds.length)} of ${breeds.length} friends moved in';
+
+/// How many dogs fit in the room at once on a screen this size.
+int houseRoomFor(Size s) {
+  if (s.width < 360 || s.height < 480) return 8;
+  if (s.width < 600) return 10;
+  if (s.height < 560 || s.width < 1000) return 12;
+  return 16;
+}
+
+/// Which dogs come to the room: the new arrival, then the most recent
+/// friends, then a few older friends that change from visit to visit (with at
+/// least one wiener dog when you have one).
+List<int> houseCrowd(int dogs, {int? newDog, int max = 16, int seed = 0}) {
+  final owned = dogs.clamp(0, breeds.length);
+  final ids = <int>{};
+  if (newDog != null && newDog >= 0 && newDog < breeds.length) ids.add(newDog);
+  if (max <= 0) return ids.toList();
+  final recent = math.max(1, (max * .6).ceil());
+  for (var i = owned - 1; i >= 0 && ids.length < recent; i--) {
+    ids.add(i);
+  }
+  final older = [
+    for (var i = 0; i < owned; i++)
+      if (!ids.contains(i)) i,
+  ]..shuffle(math.Random(seed * 7919 + owned * 31 + 1));
+  if (!ids.any((i) => breeds[i].wiener)) {
+    final w = older.indexWhere((i) => breeds[i].wiener);
+    if (w > 0) older.insert(0, older.removeAt(w));
+  }
+  for (final i in older) {
+    if (ids.length >= max) break;
+    ids.add(i);
+  }
+  return ids.toList();
+}
 
 class HouseScreen extends StatefulWidget {
   final int dogs; // how many have moved in: breedAt(0..dogs-1)
@@ -23,6 +58,7 @@ class HouseScreen extends StatefulWidget {
   final VoidCallback onNext;
   final VoidCallback? onReplay;
   final VoidCallback onLevels, onCloset, onTitle;
+  final VoidCallback? onDogBook; // opens the dog book (a sticker album of every dog)
   final void Function(String sound)? onSound;
   const HouseScreen({
     super.key,
@@ -37,6 +73,7 @@ class HouseScreen extends StatefulWidget {
     required this.onLevels,
     required this.onCloset,
     required this.onTitle,
+    this.onDogBook,
     this.onSound,
   });
   @override
@@ -184,12 +221,15 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   double _bubbleAt = -9;
   double _arriveAt = 0;
   bool _doorOpen = false;
+  int _room = 0; // how many dogs fit (0 until the screen size is known)
+  static int _visits = 0; // turns the older friends who drop by
 
   double get now => _clock.value;
 
   @override
   void initState() {
     super.initState();
+    _visits++;
     _cast();
     if (widget.newDog != null) {
       _doorOpen = true;
@@ -200,9 +240,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   }
 
   void _cast() {
-    final ids = <int>{for (var i = 0; i < widget.dogs.clamp(0, breeds.length); i++) i};
-    final nd = widget.newDog;
-    if (nd != null && nd >= 0 && nd < breeds.length) ids.add(nd);
+    final ids = houseCrowd(widget.dogs, newDog: widget.newDog, max: _room == 0 ? 16 : _room, seed: _visits);
     _pals = [_Pal(-1), for (final i in ids) _Pal(i)];
     _layout = null;
     _bubble = null;
@@ -212,6 +250,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   void didUpdateWidget(HouseScreen old) {
     super.didUpdateWidget(old);
     if (old.dogs != widget.dogs || old.newDog != widget.newDog) {
+      _visits++;
       _cast();
       _arriveAt = now;
       _doorOpen = widget.newDog != null;
@@ -223,6 +262,11 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    final room = houseRoomFor(MediaQuery.sizeOf(context));
+    if (room != _room) {
+      _room = room;
+      _cast();
+    }
     if (_still) {
       if (_ticker.isActive) _ticker.stop();
       _doorOpen = false;
@@ -475,15 +519,21 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
             widget.onNext();
           },
         ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (widget.onReplay != null) _small('Play again', widget.onReplay!),
-            _small('Levels', widget.onLevels),
-            _small('Closet', widget.onCloset),
-          ],
+        // The small buttons keep their text a little smaller so all four fit
+        // on small phones with big text.
+        MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.3)),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (widget.onReplay != null) _small('Play again', widget.onReplay!),
+              _small('Levels', widget.onLevels),
+              _small('Closet', widget.onCloset),
+              if (widget.onDogBook != null) _small('Dog book', widget.onDogBook!),
+            ],
+          ),
         ),
       ],
     );

@@ -1,4 +1,4 @@
-// Pumps the house on phones, tablets and desktops, with 0, 5 and 15 dogs, a new
+// Pumps the house on phones, tablets and desktops, with 0 to 100 dogs, a new
 // arrival, light and dark, and big text, and fails on any overflow or layout
 // error. With SHOTS=1 and --update-goldens it also writes screenshots to
 // test/goldens/.
@@ -60,7 +60,7 @@ void main() {
   setUpAll(loadFonts);
 
   for (final e in sizes.entries) {
-    for (final (dogs, newDog) in [(0, null), (5, 4), (15, null), (15, 14)]) {
+    for (final (dogs, newDog) in [(0, null), (1, 0), (5, 4), (15, null), (15, 14), (60, 59), (100, null), (100, 99)]) {
       for (final dark in [false, true]) {
         for (final scale in [1.0, 2.0]) {
           final name = '${e.key}-d$dogs${newDog != null ? '-new' : ''}${dark ? '-dark' : ''}${scale > 1 ? '-big' : ''}';
@@ -76,7 +76,7 @@ void main() {
               tester.platformDispatcher.clearAllTestValues();
             });
             final sounds = <String>[];
-            var next = 0, home = 0;
+            var next = 0, home = 0, book = 0;
             await tester.pumpWidget(
               MediaQuery.fromView(
                 view: tester.view,
@@ -88,11 +88,12 @@ void main() {
                     look: dogs % 7,
                     world: dogs % 3,
                     card: dogs == 5 ? null : const _Card(),
-                    nextLabel: dogs == 15 ? 'Party time' : 'Next stage',
+                    nextLabel: dogs == 100 ? 'Party time' : 'Next stage',
                     onNext: () => next++,
                     onReplay: dogs == 0 ? null : () {},
                     onLevels: () {},
                     onCloset: () {},
+                    onDogBook: () => book++,
                     onTitle: () => home++,
                     onSound: sounds.add,
                   ),
@@ -111,11 +112,14 @@ void main() {
             await tester.pump(const Duration(milliseconds: 100));
             expect(tester.takeException(), isNull, reason: '$name tap');
 
-            await tester.tap(find.text(dogs == 15 ? 'Party time' : 'Next stage'));
+            await tester.tap(find.text(dogs == 100 ? 'Party time' : 'Next stage'));
             expect(next, 1);
             await tester.tap(find.bySemanticsLabel('Home'));
             expect(home, 1);
-            if (shots && (scale == 1 || dark == false && dogs == 15)) {
+            await tester.ensureVisible(find.text('Dog book'));
+            await tester.tap(find.text('Dog book'));
+            expect(book, 1);
+            if (shots && (scale == 1 || dark == false && dogs == 100)) {
               await tester.pump(const Duration(milliseconds: 16));
               await expectLater(find.byType(HouseScreen), matchesGoldenFile('goldens/house-$name.png'));
             }
@@ -177,7 +181,31 @@ void main() {
   });
 
   test('friends label', () {
-    expect(houseFriendsLabel(3), '3 of 15 friends moved in');
-    expect(houseFriendsLabel(0), '0 of 15 friends moved in');
+    expect(houseFriendsLabel(3), '3 of 100 friends moved in');
+    expect(houseFriendsLabel(0), '0 of 100 friends moved in');
+    expect(houseFriendsLabel(140), '100 of 100 friends moved in');
+  });
+
+  test('crowd: the new friend, the recent ones and a few old ones', () {
+    expect(houseCrowd(0), isEmpty);
+    expect(houseCrowd(3)..sort(), [0, 1, 2]);
+    for (final seed in [1, 2, 3]) {
+      final c = houseCrowd(100, newDog: 99, max: 16, seed: seed);
+      expect(c.length, 16);
+      expect(c.toSet().length, 16);
+      expect(c.first, 99);
+      for (var i = 90; i < 99; i++) {
+        expect(c, contains(i));
+      }
+      expect(c.where((i) => i < 80), isNotEmpty, reason: 'old friends drop by');
+    }
+    // Different visits bring different old friends.
+    final seen = <int>{for (var s = 0; s < 6; s++) ...houseCrowd(60, max: 10, seed: s)};
+    expect(seen.length, greaterThan(16));
+    // A wiener dog always comes along once you have one.
+    final few = houseCrowd(30, max: 6, seed: 4);
+    expect(few.any((i) => breeds[i].wiener), isTrue);
+    expect(houseRoomFor(const Size(390, 844)), lessThanOrEqualTo(10));
+    expect(houseRoomFor(const Size(1366, 768)), 16);
   });
 }
