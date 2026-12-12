@@ -610,7 +610,14 @@ class StagePainter extends CustomPainter {
       for (var k = 0; k < 3; k++) {
         c.drawRect(Rect.fromLTWH(x + .2 + k * .24, -gt - .43, .12, .1), p);
       }
-      c.drawRRect(RRect.fromRectAndCorners(Rect.fromLTRB(x + .44, -gt - .2, x + .56, -gt), topLeft: const Radius.circular(.06), topRight: const Radius.circular(.06)), d);
+      c.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTRB(x + .44, -gt - .2, x + .56, -gt),
+          topLeft: const Radius.circular(.06),
+          topRight: const Radius.circular(.06),
+        ),
+        d,
+      );
       c.drawLine(Offset(x + .5, -gt - .6), Offset(x + .5, -gt - .9), stroke(const Color(0xFF6B4A2E), .03));
       c.drawPath(
         Path()
@@ -685,7 +692,10 @@ class StagePainter extends CustomPainter {
         fill(const Color(0xFFFF8A2C)),
       );
       final scarf = const Color(0xFF3FA7FF);
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(sx - .24, -gt - .78, sx + .24, -gt - .68), const Radius.circular(.05)), fill(scarf));
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(sx - .24, -gt - .78, sx + .24, -gt - .68), const Radius.circular(.05)),
+        fill(scarf),
+      );
       c.drawLine(Offset(sx + .14, -gt - .72), Offset(sx + .2, -gt - .52 + math.sin(time * 3 + x) * .02), stroke(scarf, .08));
       c.drawLine(Offset(sx - .3, -gt - .5), Offset(sx - .55, -gt - .72), stroke(const Color(0xFF7A4A2A), .04));
       c.drawLine(Offset(sx + .3, -gt - .5), Offset(sx + .55, -gt - .7), stroke(const Color(0xFF7A4A2A), .04));
@@ -731,9 +741,15 @@ class StagePainter extends CustomPainter {
       final tall = 1.5 + (hsh % 3) * .3;
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - .17, -gt - tall, cx + .17, -gt), const Radius.circular(.17)), green);
       // Arms.
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - .55, -gt - tall * .62, cx - .3, -gt - tall * .3), const Radius.circular(.12)), green);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(cx - .55, -gt - tall * .62, cx - .3, -gt - tall * .3), const Radius.circular(.12)),
+        green,
+      );
       c.drawRect(Rect.fromLTRB(cx - .5, -gt - tall * .42, cx, -gt - tall * .3), green);
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx + .3, -gt - tall * .78, cx + .55, -gt - tall * .45), const Radius.circular(.12)), green);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(cx + .3, -gt - tall * .78, cx + .55, -gt - tall * .45), const Radius.circular(.12)),
+        green,
+      );
       c.drawRect(Rect.fromLTRB(cx, -gt - tall * .57, cx + .5, -gt - tall * .45), green);
       c.drawLine(Offset(cx, -gt - tall + .15), Offset(cx, -gt - .1), dark);
       final f = Offset(cx, -gt - tall - .02);
@@ -936,7 +952,10 @@ class StagePainter extends CustomPainter {
             if (lv.at(x + 1, y) != tLedge) _postUnder(c, x + .8, top + .32, d);
             if (g.world == 5) {
               // A cap of snow on the planks.
-              c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(r.left, top - .06, r.right, top + .07), const Radius.circular(.06)), fill(const Color(0xFFFFFFFF)));
+              c.drawRRect(
+                RRect.fromRectAndRadius(Rect.fromLTRB(r.left, top - .06, r.right, top + .07), const Radius.circular(.06)),
+                fill(const Color(0xFFFFFFFF)),
+              );
             }
           }
         }

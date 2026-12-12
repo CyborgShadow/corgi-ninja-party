@@ -1024,8 +1024,14 @@ class _RoomPainter extends CustomPainter {
         );
         final cx = x0 + rw * .25;
         final green = fill(const Color(0xFF4DB36A));
-        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .035, y0 + rh * .45, cx + rw * .035, y0 + rh * .86), Radius.circular(rw * .035)), green);
-        c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .12, y0 + rh * .52, cx - rw * .06, y0 + rh * .68), Radius.circular(rw * .03)), green);
+        c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .035, y0 + rh * .45, cx + rw * .035, y0 + rh * .86), Radius.circular(rw * .035)),
+          green,
+        );
+        c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .12, y0 + rh * .52, cx - rw * .06, y0 + rh * .68), Radius.circular(rw * .03)),
+          green,
+        );
         c.drawRect(Rect.fromLTRB(cx - rw * .1, y0 + rh * .63, cx, y0 + rh * .68), green);
         c.drawCircle(Offset(cx, y0 + rh * .45), rw * .025, fill(const Color(0xFFFF7EB6)));
       case 7:

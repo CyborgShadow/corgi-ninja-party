@@ -128,6 +128,26 @@ void main() {
     expect(onTop, true);
   });
 
+  test('a corgi that lands with its tail a hair inside a step can still walk both ways', () {
+    final lv = Level.build([startChunk, chunks.firstWhere((c) => c.name == 'step'), startChunk]);
+    final s = Sim(lv);
+    // Stand on the low ground with the nose .04 inside the 2-high block at column 12.
+    s.hero
+      ..x = 12 - heroW / 2 + .04
+      ..y = 2
+      ..vx = 0
+      ..vy = 0
+      ..ground = true;
+    final x0 = s.hero.x;
+    s.input.left = true;
+    run(s, .3);
+    expect(s.hero.x, lessThan(x0 - .5), reason: 'walks away from the step');
+    s.input.left = false;
+    s.input.right = true;
+    run(s, 1);
+    expect(s.hero.x + heroW / 2, lessThanOrEqualTo(12.001), reason: 'still stopped by the step');
+  });
+
   test('every chunk starts and ends on standard ground', () {
     for (final c in [...chunks, startChunk, checkChunk, goalChunk, arenaChunk]) {
       expect(c.rows.length, chunkRows, reason: c.name);
@@ -230,11 +250,13 @@ void main() {
             expect(y > 0 && '#='.contains(at(x, y - 1)), true, reason: '${c.name} ninja at $x,$y stands on something');
           }
           if (!'o*H'.contains(ch)) continue;
-          final ok = reach.any((s) {
-            if (x < s.$1 - 2 || x > s.$2 + 2) return false;
-            final up = y - s.$3;
-            return up >= 0 && up <= 3;
-          }) || reach.any((s) => hasDrum(s) && x >= s.$1 && x <= s.$2 + 8 && y - s.$3 <= 6);
+          final ok =
+              reach.any((s) {
+                if (x < s.$1 - 2 || x > s.$2 + 2) return false;
+                final up = y - s.$3;
+                return up >= 0 && up <= 3;
+              }) ||
+              reach.any((s) => hasDrum(s) && x >= s.$1 && x <= s.$2 + 8 && y - s.$3 <= 6);
           expect(ok, true, reason: '${c.name}: $ch at $x,$y is out of reach');
         }
       }

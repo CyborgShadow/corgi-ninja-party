@@ -370,7 +370,7 @@ class Sim {
     hr.vy = math.max(-maxFall, hr.vy - gravity * dt);
     // Horizontal move, then vertical, each resolved against the tiles.
     final nx = hr.x + hr.vx * dt;
-    if (_hitsWall(nx, hr.y, hr.h)) {
+    if (nx != hr.x && _hitsWall(nx, hr.y, hr.h, nx > hr.x ? 1 : -1)) {
       hr.vx = 0;
     } else {
       hr.x = nx;
@@ -409,12 +409,15 @@ class Sim {
     }
   }
 
-  bool _hitsWall(double x, double y, double h) {
-    final l = x - heroW / 2, r = x + heroW / 2;
+  /// Whether the body at [x] runs into a wall on the side it is moving toward
+  /// ([dir] 1 = right, -1 = left). Only the leading side counts, so a corgi that
+  /// landed with a sliver of its tail over a step can always walk away from it.
+  bool _hitsWall(double x, double y, double h, int dir) {
+    final e = dir > 0 ? x + heroW / 2 : x - heroW / 2;
     for (var yy = y + .05; yy < y + h; yy += .4) {
-      if (level.solidAt(l, yy) || level.solidAt(r, yy)) return true;
+      if (level.solidAt(e, yy)) return true;
     }
-    return level.solidAt(l, y + h - .02) || level.solidAt(r, y + h - .02);
+    return level.solidAt(e, y + h - .02);
   }
 
   /// The highest floor the feet cross going from y0 down to y1 (or null).

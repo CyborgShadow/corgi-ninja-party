@@ -141,7 +141,16 @@ void main() {
           data: const MediaQueryData(size: Size(1366, 768), disableAnimations: true),
           child: Directionality(
             textDirection: TextDirection.ltr,
-            child: HouseScreen(dogs: 3, look: 0, world: w, nextLabel: 'Next stage', onNext: () {}, onLevels: () {}, onCloset: () {}, onTitle: () {}),
+            child: HouseScreen(
+              dogs: 3,
+              look: 0,
+              world: w,
+              nextLabel: 'Next stage',
+              onNext: () {},
+              onLevels: () {},
+              onCloset: () {},
+              onTitle: () {},
+            ),
           ),
         ),
       );

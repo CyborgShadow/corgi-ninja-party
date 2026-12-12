@@ -9,6 +9,7 @@ import '../platform/platform.dart' as plat;
 import '../sim.dart';
 import 'back_pill.dart';
 import 'bath.dart';
+import 'dog_book.dart';
 import 'house.dart';
 import 'sheets.dart';
 import 'stage.dart';
@@ -185,6 +186,9 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
         onSound: g.sound.play,
       );
     }
+    if (g.sheet == Sheet.book) {
+      return DogBook(dogs: g.dogs, highlight: g.newDog, onClose: g.close, onSound: g.sound.play);
+    }
     final house = _inHouse;
     return Stack(
       children: [
@@ -201,6 +205,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
               onReplay: g.result == null ? null : g.retry,
               onLevels: () => g.open(Sheet.levels),
               onCloset: () => g.open(Sheet.closet),
+              onDogBook: () => g.open(Sheet.book),
               onTitle: g.toTitle,
               onSound: g.sound.play,
             ),
@@ -372,7 +377,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       Sheet.how => howSheet(context, g),
       Sheet.closet => closetSheet(context, g),
       Sheet.stats => statsSheet(context, g),
-      Sheet.none || Sheet.house || Sheet.bath => const SizedBox(),
+      Sheet.none || Sheet.house || Sheet.bath || Sheet.book => const SizedBox(),
     };
     return Stack(
       children: [

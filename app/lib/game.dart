@@ -10,10 +10,10 @@ import 'audio/sound.dart';
 import 'platform/platform.dart' as plat;
 import 'sim.dart';
 
-enum Sheet { none, start, levels, menu, how, closet, stats, bath, house }
+enum Sheet { none, start, levels, menu, how, closet, stats, bath, house, book }
 
 /// Small pop-up cards that go back to wherever they were opened from.
-const subSheets = {Sheet.levels, Sheet.how, Sheet.closet, Sheet.stats};
+const subSheets = {Sheet.levels, Sheet.how, Sheet.closet, Sheet.stats, Sheet.book};
 
 /// Confetti, sparkles and dust, in world coordinates.
 class Bit {

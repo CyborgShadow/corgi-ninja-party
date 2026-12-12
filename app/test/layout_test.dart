@@ -117,6 +117,11 @@ void main() {
         await shot('6b-house-levels');
         g.close();
         expect(g.sheet, Sheet.house);
+        g.open(Sheet.book);
+        await tester.pump(const Duration(milliseconds: 600));
+        await shot('6c-book');
+        g.close();
+        expect(g.sheet, Sheet.house);
         g.startLevel(4);
         botUntil(g.sim, (s) => s.phase == Phase.win || s.boss != null && s.boss!.active && s.poops.isNotEmpty);
         expect(g.sim.phase, Phase.play);
