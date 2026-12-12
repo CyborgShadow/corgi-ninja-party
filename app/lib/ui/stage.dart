@@ -73,7 +73,7 @@ class StagePainter extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     final sim = g.sim;
-    final th = themes[g.world];
+    final th = themeOf(g.world);
     final time = clock();
     _sky(c, size, th, time);
     final s = cam.scale;
@@ -87,7 +87,7 @@ class StagePainter extends CustomPainter {
     // Party gate.
     c.save();
     c.translate(sim.gateX + 1.2, -sim.level.groundTop(sim.gateX.floor()).toDouble());
-    paintGate(c, time, a: ninjaHoods[g.world], b: const Color(0xFFFFD23F));
+    paintGate(c, time, a: hoodOf(g.world), b: const Color(0xFFFFD23F));
     c.restore();
     for (final p in sim.posts) {
       c.save();
@@ -409,7 +409,7 @@ class StagePainter extends CustomPainter {
   }
 
   void _ninjas(Canvas c, Sim sim, double time) {
-    final hood = ninjaHoods[g.world];
+    final hood = hoodOf(g.world);
     for (final n in sim.ninjas) {
       if (n.gone) {
         // Spinning puff, then the pup runs off to the party.
@@ -477,7 +477,7 @@ class StagePainter extends CustomPainter {
       c.save();
       c.translate(x, gy - hop);
       c.scale(.8);
-      paintCorgi(c, pose: win ? Pose.cheer : Pose.idle, t: time + k, facing: -1, hood: ninjaHoods[(g.world + k) % 3]);
+      paintCorgi(c, pose: win ? Pose.cheer : Pose.idle, t: time + k, facing: -1, hood: hoodOf(g.world + k));
       c.restore();
     }
   }
@@ -550,7 +550,7 @@ class StagePainter extends CustomPainter {
     final b = sim.boss;
     final at = _bossAt(sim);
     if (b == null || at == null) return;
-    final br = breeds[b.breed];
+    final br = breedAt(b.breed);
     final pose = switch (b.state) {
       BossState.windup => DogPose.wiggle,
       BossState.dizzy => DogPose.dizzy,
@@ -639,7 +639,7 @@ class StagePainter extends CustomPainter {
     final s = cam.scale;
     var px = Offset((at.dx - cam.x) * s, size.height + cam.bottom * s + (at.dy - 2.05) * s);
     final tp = TextPainter(
-      text: TextSpan(text: breeds[b.breed].name, style: fredoka(math.max(11, s * .32), const Color(0xFFFFFFFF))),
+      text: TextSpan(text: breedAt(b.breed).name, style: fredoka(math.max(11, s * .32), const Color(0xFFFFFFFF))),
       textDirection: TextDirection.ltr,
     )..layout();
     final pad = s * .12;

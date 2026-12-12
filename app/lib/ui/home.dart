@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../art.dart';
-import '../dogs.dart' show bossBreed;
 import '../game.dart';
 import '../platform/platform.dart' as plat;
 import '../sim.dart';
@@ -180,7 +179,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       return BathScene(
         world: g.world,
         pals: g.sim.pals,
-        bossBreed: boss?.breed ?? bossBreed[g.world],
+        bossBreed: boss?.breed ?? g.levelNo,
         look: g.look,
         onDone: g.bathDone,
         onSound: g.sound.play,

@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'art.dart' show unlockedLooks, looks;
-import 'dogs.dart' show breeds;
+import 'dogs.dart' show breeds, breedAt;
 import 'audio/sound.dart';
 import 'platform/platform.dart' as plat;
 import 'sim.dart';
@@ -78,7 +78,7 @@ class Game extends ChangeNotifier {
   final sound = Sound();
   final stats = Stats();
   late Sim sim;
-  int levelNo = 0; // 0..14
+  int levelNo = 0; // 0..99
   bool daily = false;
   Sheet sheet = Sheet.start;
   Pace pace = Pace.puppy;
@@ -287,7 +287,7 @@ class Game extends ChangeNotifier {
         sound.play('bossIn');
         _buzz('big');
         _burst(e.x, e.y + .6, 8, kind: 3, speed: 3);
-        _say('${breeds[e.n].name} the wiener dog wants to play!');
+        _say('${breedAt(e.n).name} the wiener dog wants to play!');
       case 'bossWiggle':
         sound.play('wiggle');
       case 'poop':
@@ -305,7 +305,7 @@ class Game extends ChangeNotifier {
         sound.play('hat');
         _buzz('big');
         _burst(e.x, e.y + .5, 30, speed: 8);
-        _say('${breeds[sim.boss?.breed ?? 4].name} wants to come to the party!');
+        _say('${breedAt(sim.boss?.breed ?? 4).name} wants to come to the party!');
       case 'win':
         sound.play('win');
         _buzz('big');

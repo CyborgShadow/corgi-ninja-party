@@ -46,6 +46,9 @@ List<int> unlockedLooks(int hats) => [
 /// Ninja pup hood colors, one per world.
 const ninjaHoods = [Color(0xFF6B4BD6), Color(0xFF1E9C8A), Color(0xFFE0457B)];
 
+/// The ninja hood color for world [w] (any number; wraps around).
+Color hoodOf(int w) => ninjaHoods[w % ninjaHoods.length];
+
 /// Draws a corgi standing at the origin (feet), about 1.25 tiles tall, facing
 /// right unless [facing] is -1. [hood] makes it a ninja pup.
 void paintCorgi(
@@ -445,6 +448,9 @@ class Theme3 {
     this.night = false,
   });
 }
+
+/// The look of world [w] (any number; wraps around).
+Theme3 themeOf(int w) => themes[w % themes.length];
 
 const themes = [
   // Sunny Park

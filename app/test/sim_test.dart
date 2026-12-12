@@ -164,7 +164,7 @@ void main() {
         expect(lv.pieces[lv.pieces.length - 2], 'arena');
         final s = Sim(lv);
         expect(s.boss!.breed, bossBreed[n ~/ 5]);
-        expect(breeds[s.boss!.breed].breed, 'Wiener dog');
+        expect(breedAt(s.boss!.breed).breed, 'Wiener dog');
       }
     }
     for (final day in [20261211, 20261212, 20270101]) {

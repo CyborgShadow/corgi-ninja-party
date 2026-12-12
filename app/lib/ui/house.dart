@@ -14,7 +14,7 @@ import 'widgets.dart';
 String houseFriendsLabel(int dogs) => '${dogs.clamp(0, breeds.length)} of ${breeds.length} friends moved in';
 
 class HouseScreen extends StatefulWidget {
-  final int dogs; // how many have moved in: breeds[0..dogs-1]
+  final int dogs; // how many have moved in: breedAt(0..dogs-1)
   final int? newDog; // the one who just arrived (walks in through the door)
   final int look; // hero outfit
   final int world; // 0..2, the view out of the window
@@ -67,8 +67,8 @@ class _Pal {
     if (act == _Do.walk) act = _Do.idle;
   }
   bool get hero => breed < 0;
-  double get width => hero ? 1.25 : dogBounds(breeds[breed]).width;
-  double get height => hero ? 1.3 : -dogBounds(breeds[breed]).top;
+  double get width => hero ? 1.25 : dogBounds(breedAt(breed)).width;
+  double get height => hero ? 1.3 : -dogBounds(breedAt(breed)).top;
 }
 
 /// Where everything sits in the room for one screen size.
@@ -259,7 +259,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
     if (identical(p, _newcomer) && now - _arriveAt < _arriveSecs + 1.6) return;
     p.timer -= dt;
     if (p.act == _Do.walk) {
-      final speed = breeds[p.breed].bodyLen > 1.6 ? .7 : .5;
+      final speed = breedAt(p.breed).bodyLen > 1.6 ? .7 : .5;
       final step = speed * dt;
       if ((p.target - p.dx).abs() <= step) {
         p.dx = p.target;
@@ -369,7 +369,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
       if (p.hero) {
         box = Rect.fromLTRB(x - .62 * sc, y - 1.25 * sc, x + .62 * sc, y);
       } else {
-        final b = dogBounds(breeds[p.breed]);
+        final b = dogBounds(breedAt(p.breed));
         final lx = facing > 0 ? b.left : -b.right, rx = facing > 0 ? b.right : -b.left;
         box = Rect.fromLTRB(x + lx * sc, y + b.top * sc, x + rx * sc, y);
       }
@@ -592,7 +592,7 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final b = breeds[dog];
+    final b = breedAt(dog);
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -675,7 +675,7 @@ class _PalsPainter extends CustomPainter {
         c.drawOval(Rect.fromCenter(center: Offset.zero, width: 1.1, height: .1), fill(const Color(0x22000000)));
         paintCorgi(c, pose: p, t: sh.t, facing: sh.facing, look: look, blink: blink);
       } else {
-        paintDog(c, breeds[sh.pal.breed], pose: sh.pose as DogPose, t: sh.t, facing: sh.facing);
+        paintDog(c, breedAt(sh.pal.breed), pose: sh.pose as DogPose, t: sh.t, facing: sh.facing);
       }
       c.restore();
     }
@@ -703,7 +703,7 @@ class _PalsPainter extends CustomPainter {
     final bi = st._bubble;
     if (bi != null && bi < st._pals.length && (st._still || st.now - st._bubbleAt < 2.6)) {
       final sh = shots.firstWhere((x) => identical(x.pal, st._pals[bi]));
-      final text = sh.pal.hero ? 'You! Home sweet home.' : breeds[sh.pal.breed].title;
+      final text = sh.pal.hero ? 'You! Home sweet home.' : breedAt(sh.pal.breed).title;
       _bubble(c, s, sh.box, text);
     }
   }
@@ -855,7 +855,7 @@ class _RoomPainter extends CustomPainter {
   }
 
   void _window(Canvas c, Rect r) {
-    final th = themes[world.clamp(0, 2)];
+    final th = themeOf(world);
     final frame = dark ? const Color(0xFFFFF4E2) : const Color(0xFFFFFFFF);
     c.drawRRect(RRect.fromRectAndRadius(r.inflate(7), const Radius.circular(10)), fill(frame));
     c.save();
@@ -962,7 +962,7 @@ class _RoomPainter extends CustomPainter {
     final arch = RRect.fromRectAndCorners(r, topLeft: Radius.circular(d.width / 2), topRight: Radius.circular(d.width / 2));
     c.drawRRect(arch.inflate(5), fill(dark ? const Color(0xFF2F2052) : const Color(0xFFFFFFFF)));
     if (doorOpen) {
-      final th = themes[world.clamp(0, 2)];
+      final th = themeOf(world);
       c.drawRRect(
         arch,
         Paint()

@@ -312,7 +312,7 @@ class Level {
   }
 }
 
-/// The three worlds, five levels each.
+/// Ten worlds, ten stages each. A wiener dog boss waits at stage 5 and 10.
 class World {
   final String name, blurb;
   const World(this.name, this.blurb);
@@ -322,23 +322,33 @@ const worlds = [
   World('Sunny Park', 'Ninja pups are hiding in the flower beds.'),
   World('Bamboo Grove', 'Ninja pups leap between the bamboo.'),
   World('Lantern Rooftops', 'The party is up on the rooftops tonight!'),
+  World('Seaside Boardwalk', 'Sandcastles, seagulls and sneaky beach ninjas.'),
+  World('Pumpkin Orchard', 'Crunchy leaves and pumpkins everywhere.'),
+  World('Snowball Hills', 'Ninja pups in cozy scarves, out in the snow.'),
+  World('Cactus Canyon', 'Warm red rocks and friendly cactus flowers.'),
+  World('Mushroom Woods', 'Giant spotty mushrooms and glowing fireflies.'),
+  World('Candy Clouds', 'Bounce across cotton candy clouds.'),
+  World('Starlight Skyway', 'The biggest party of all, up among the stars!'),
 ];
-const levelsPerWorld = 5;
-const levelCount = 15;
+const levelsPerWorld = 10;
+const levelCount = 100;
 
-/// How hard a level is (1..5), from its number (0..14).
-int levelDiff(int n) => math.min(5, 1 + (n ~/ levelsPerWorld) + (n % levelsPerWorld) ~/ 2);
+/// How hard a level is (1..5), from its number (0..99).
+int levelDiff(int n) => math.min(5, 1 + (n ~/ levelsPerWorld) + (n % levelsPerWorld) ~/ 4);
 
-/// Whether level n (0..14) ends with a wiener dog boss: the last of each world.
-bool isBossLevel(int n) => n % levelsPerWorld == levelsPerWorld - 1;
+/// How many chunks long level n is (6..13).
+int levelLength(int n) => 6 + (n % levelsPerWorld) ~/ 3 + math.min(n ~/ levelsPerWorld, 4);
 
-/// Builds level n (0..14), or a daily dash when [daily] is a yyyymmdd seed.
+/// Whether level n ends with a wiener dog boss: stage 5 and stage 10 of each world.
+bool isBossLevel(int n) => n % 5 == 4;
+
+/// Builds level n (0..99), or a daily dash when [daily] is a yyyymmdd seed.
 /// The last level of each world ends in a boss arena (the daily dash never does).
 Level makeLevel(int n, {int? daily}) {
   final seed = daily ?? (n * 7919 + 101);
   final rng = Rng(seed);
   final diff = daily != null ? 4 : levelDiff(n);
-  final count = daily != null ? 12 : 5 + (n % levelsPerWorld) + (n ~/ levelsPerWorld) * 2;
+  final count = daily != null ? 12 : levelLength(n);
   final pool = [
     for (final c in chunks)
       if (c.diff <= diff) c,
@@ -367,6 +377,6 @@ Level makeLevel(int n, {int? daily}) {
   final boss = daily == null && isBossLevel(n);
   if (boss) parts.add(arenaChunk);
   parts.add(goalChunk);
-  // Stage n brings breeds[n] home; the boss stages are the wiener dogs (4, 9, 14).
+  // Stage n brings breeds[n] home; the boss stages (n % 5 == 4) are wiener dogs.
   return Level.build(parts, seed: seed, bossBreed: boss ? n : 4);
 }

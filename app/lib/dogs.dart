@@ -48,8 +48,8 @@ class Breed {
   String get title => '$name the $breed';
 }
 
-/// Stage n (0..14) brings breeds[n] to your house. 4, 9 and 14 are the wiener
-/// dog bosses of each world, who move in after you beat them.
+/// Stage n brings breeds[n] to your house. Every 5th stage (n % 5 == 4) is a
+/// wiener dog boss, who moves in after you beat them.
 const breeds = <Breed>[
   Breed(
     'Mochi',
@@ -229,8 +229,11 @@ const breeds = <Breed>[
   ),
 ];
 
-/// The wiener dog boss of each world (index into [breeds]).
-const bossBreed = [4, 9, 14];
+/// The dog stage n brings home (any n; wraps around the list).
+Breed breedAt(int i) => breeds[i % breeds.length];
+
+/// The wiener dog bosses: stage 5 and stage 10 of every world (index into [breeds]).
+final bossBreed = [for (var n = 4; n < 100; n += 5) n];
 
 enum DogPose { idle, walk, sit, hop, sleep, wiggle, dizzy, happy, wet }
 

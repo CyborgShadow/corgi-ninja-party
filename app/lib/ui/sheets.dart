@@ -196,13 +196,13 @@ Widget levelsSheet(BuildContext context, Game g) {
       for (var w = 0; w < worlds.length; w++)
         Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          decoration: BoxDecoration(color: themes[w].skyTop.withValues(alpha: .28), borderRadius: BorderRadius.circular(16)),
+          decoration: BoxDecoration(color: themeOf(w).skyTop.withValues(alpha: .28), borderRadius: BorderRadius.circular(16)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  CorgiArt(size: 40, hood: ninjaHoods[w]),
+                  CorgiArt(size: 40, hood: hoodOf(w)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
