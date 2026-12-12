@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +15,9 @@ void writeSave(String json) {
 }
 
 const bool isWeb = false;
+
+/// Phones and tablets get the on-screen buttons; desktop apps never do.
+bool touchFirst() => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
 /// kind: tap, slide, merge, big, stuck
 void buzz(String kind) {
