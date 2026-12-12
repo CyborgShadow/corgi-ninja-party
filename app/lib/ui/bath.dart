@@ -17,7 +17,7 @@ import 'widgets.dart';
 /// for taps and each scrub, 'squeak' for the rubber duck and 'sparkle' when
 /// everyone is clean.
 class BathScene extends StatefulWidget {
-  final int world; // 0..2
+  final int world; // 0..9
   final int pals; // ninja pups befriended this stage; 2..4 of them are shown
   final int bossBreed; // index into [breeds]
   final int look; // hero outfit
@@ -442,11 +442,11 @@ class _BathPainter extends CustomPainter {
     }
     if (g.dog) {
       c.scale(g.scale);
-      final b = breeds[s.widget.bossBreed.clamp(0, breeds.length - 1)];
+      final b = breedAt(s.widget.bossBreed);
       paintDog(c, b, pose: t >= _cleanAt ? DogPose.happy : DogPose.wet, t: t, facing: g.facing, dirt: dirt);
     } else {
       c.scale(g.scale * g.facing, g.scale);
-      final hood = ninjaHoods[s.widget.world.clamp(0, ninjaHoods.length - 1)];
+      final hood = hoodOf(s.widget.world);
       paintCorgi(c, pose: dirt < .05 ? Pose.cheer : Pose.idle, t: t + i, hood: hood, blink: dirt >= .05);
       if (dirt > 0) _splotches(c, dirt, i);
     }

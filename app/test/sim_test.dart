@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:corgi_ninja_party/dogs.dart';
 import 'package:corgi_ninja_party/sim.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +128,26 @@ void main() {
     expect(onTop, true);
   });
 
+  test('a corgi that lands with its tail a hair inside a step can still walk both ways', () {
+    final lv = Level.build([startChunk, chunks.firstWhere((c) => c.name == 'step'), startChunk]);
+    final s = Sim(lv);
+    // Stand on the low ground with the nose .04 inside the 2-high block at column 12.
+    s.hero
+      ..x = 12 - heroW / 2 + .04
+      ..y = 2
+      ..vx = 0
+      ..vy = 0
+      ..ground = true;
+    final x0 = s.hero.x;
+    s.input.left = true;
+    run(s, .3);
+    expect(s.hero.x, lessThan(x0 - .5), reason: 'walks away from the step');
+    s.input.left = false;
+    s.input.right = true;
+    run(s, 1);
+    expect(s.hero.x + heroW / 2, lessThanOrEqualTo(12.001), reason: 'still stopped by the step');
+  });
+
   test('every chunk starts and ends on standard ground', () {
     for (final c in [...chunks, startChunk, checkChunk, goalChunk, arenaChunk]) {
       expect(c.rows.length, chunkRows, reason: c.name);
@@ -137,6 +159,122 @@ void main() {
         for (var r = 0; r < 7; r++) {
           expect('#='.contains(c.rows[r][col]), false, reason: '${c.name} edge blocked');
         }
+      }
+    }
+  });
+
+  test('every chunk is fair for a small kid: short gaps, small steps, reachable goodies', () {
+    for (final c in chunks) {
+      final w = c.width;
+      // Row r of a chunk is tile y = 8 - r; the ground top of a column is how
+      // many '#' stack up from the bottom without a hole (0 over a pit).
+      String at(int x, int y) => c.rows[chunkRows - 1 - y][x];
+      final top = [
+        for (var x = 0; x < w; x++)
+          () {
+            var y = 0;
+            while (y < chunkRows && at(x, y) == '#') {
+              y++;
+            }
+            return y;
+          }(),
+      ];
+      for (var x = 0; x < w; x++) {
+        expect(top[x] == 0 || top[x] >= 2, true, reason: '${c.name} col $x: ground is 2 rows deep');
+      }
+      expect(top.first, 2, reason: '${c.name} starts on standard ground');
+      expect(top.last, 2, reason: '${c.name} ends on standard ground');
+
+      // Gaps: at most 3 wide, or 5 with a bouncy drum right before. Steps: at
+      // most 2 up, and at most 1 up across a gap.
+      for (var x = 1; x < w; x++) {
+        if (top[x] > 0 && top[x - 1] > 0) {
+          expect(top[x] - top[x - 1], lessThanOrEqualTo(2), reason: '${c.name} col $x: step too tall');
+        }
+        if (top[x] == 0 && top[x - 1] > 0) {
+          var e = x;
+          while (top[e] == 0) {
+            e++;
+          }
+          final gap = e - x;
+          final drum = [x - 1, x - 2].any((d) => d >= 0 && top[d] > 0 && at(d, top[d]) == 'S');
+          expect(gap, lessThanOrEqualTo(drum ? 5 : 3), reason: '${c.name} col $x: gap of $gap');
+          expect(top[e] - top[x - 1], lessThanOrEqualTo(1), reason: '${c.name} col $x: climb after a gap');
+        }
+      }
+
+      // Everything you can stand on (ground tops, ledges, floating blocks), as
+      // runs of tiles, then which of them a corgi can get to from the left edge.
+      final standable = <(int, int, int)>[]; // (left, right, top)
+      for (var y = 1; y < chunkRows; y++) {
+        var x = 0;
+        while (x < w) {
+          bool ok(int x) => '#='.contains(at(x, y - 1)) && (y >= chunkRows || !'#='.contains(at(x, y)));
+          if (!ok(x)) {
+            x++;
+            continue;
+          }
+          final l = x;
+          while (x < w && ok(x)) {
+            x++;
+          }
+          standable.add((l, x - 1, y));
+        }
+      }
+      bool hasDrum((int, int, int) s) => [for (var x = s.$1; x <= s.$2; x++) at(x, s.$3)].contains('S');
+      final reach = <(int, int, int)>{standable.firstWhere((s) => s.$1 == 0)};
+      for (var grew = true; grew;) {
+        grew = false;
+        for (final b in standable) {
+          if (reach.contains(b)) continue;
+          for (final a in reach.toList()) {
+            final apart = math.max(b.$1 - a.$2, a.$1 - b.$2) - 1; // tiles between them
+            final ok = (b.$3 - a.$3 <= 2 && apart <= 3) || (hasDrum(a) && b.$3 - a.$3 <= 5 && apart <= 6);
+            if (ok) {
+              reach.add(b);
+              grew = true;
+              break;
+            }
+          }
+        }
+      }
+      expect(reach.any((s) => s.$2 == w - 1 && s.$3 == 2), true, reason: '${c.name}: the far side can be reached');
+
+      // Treats, hats, hearts and ninjas: within a jump of somewhere you can stand.
+      var ninjas = 0;
+      for (var y = 0; y < chunkRows; y++) {
+        for (var x = 0; x < w; x++) {
+          final ch = at(x, y);
+          if ('ULNR'.contains(ch)) {
+            ninjas++;
+            expect(y > 0 && '#='.contains(at(x, y - 1)), true, reason: '${c.name} ninja at $x,$y stands on something');
+          }
+          if (!'o*H'.contains(ch)) continue;
+          final ok =
+              reach.any((s) {
+                if (x < s.$1 - 2 || x > s.$2 + 2) return false;
+                final up = y - s.$3;
+                return up >= 0 && up <= 3;
+              }) ||
+              reach.any((s) => hasDrum(s) && x >= s.$1 && x <= s.$2 + 8 && y - s.$3 <= 6);
+          expect(ok, true, reason: '${c.name}: $ch at $x,$y is out of reach');
+        }
+      }
+      if (c.diff <= 3) expect(ninjas, lessThanOrEqualTo(2), reason: '${c.name}: too many ninja pups for diff ${c.diff}');
+    }
+    // The newer chunks (after the first 22) all offer a party hat spot.
+    for (final c in chunks.skip(22)) {
+      expect(c.rows.join().contains('*'), true, reason: '${c.name} has a hat spot');
+    }
+    final names = chunks.map((c) => c.name).toSet();
+    expect(names.length, chunks.length, reason: 'chunk names are unique');
+  });
+
+  test('the robot gets through every chunk on its own', () {
+    for (final c in chunks) {
+      for (final pace in Pace.values) {
+        final r = botRun(Level.build([startChunk, c, goalChunk]), pace: pace, limit: 60);
+        expect(r.won, true, reason: '${c.name} ${pace.name}: $r');
       }
     }
   });
@@ -164,7 +302,7 @@ void main() {
         expect(lv.pieces[lv.pieces.length - 2], 'arena');
         final s = Sim(lv);
         expect(s.boss!.breed, bossBreed[n ~/ 5]);
-        expect(breeds[s.boss!.breed].breed, 'Wiener dog');
+        expect(breedAt(s.boss!.breed).breed, 'Wiener dog');
       }
     }
     for (final day in [20261211, 20261212, 20270101]) {

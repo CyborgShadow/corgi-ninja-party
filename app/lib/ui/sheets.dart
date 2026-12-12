@@ -194,37 +194,64 @@ Widget levelsSheet(BuildContext context, Game g) {
       h2(context, 'Levels'),
       Text('Party hats: ${g.totalHats} of ${levelCount * 3}', style: nunito(15, p.soft, weight: 800)),
       for (var w = 0; w < worlds.length; w++)
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          decoration: BoxDecoration(color: themes[w].skyTop.withValues(alpha: .28), borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CorgiArt(size: 40, hood: ninjaHoods[w]),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(worlds[w].name, style: fredoka(19, p.ink)),
-                        Text(worlds[w].blurb, style: nunito(13.5, p.soft, weight: 700, height: 1.25)),
-                      ],
+        if (!g.unlocked(w * levelsPerWorld))
+          _lockedWorld(context, g, w)
+        else
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            decoration: BoxDecoration(color: themeOf(w).skyTop.withValues(alpha: .28), borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CorgiArt(size: 40, hood: hoodOf(w)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(worlds[w].name, style: fredoka(19, p.ink)),
+                          Text(worlds[w].blurb, style: nunito(13.5, p.soft, weight: 700, height: 1.25)),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [for (var i = 0; i < levelsPerWorld; i++) _levelBtn(context, g, w * levelsPerWorld + i)],
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [for (var i = 0; i < levelsPerWorld; i++) _levelBtn(context, g, w * levelsPerWorld + i)],
+                ),
+              ],
+            ),
           ),
-        ),
     ],
+  );
+}
+
+/// A world you haven't reached yet: just its name, kept short so the list stays tidy.
+Widget _lockedWorld(BuildContext context, Game g, int w) {
+  final p = Pal.of(context);
+  return Semantics(
+    label: '${worlds[w].name}. Locked. Clear ${worlds[w - 1].name} to get here.',
+    excludeSemantics: true,
+    child: Opacity(
+      opacity: .6,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(color: themeOf(w).skyTop.withValues(alpha: .2), borderRadius: BorderRadius.circular(16)),
+        child: Row(
+          children: [
+            CorgiArt(size: 32, hood: hoodOf(w), silhouette: true),
+            const SizedBox(width: 8),
+            Expanded(child: Text(worlds[w].name, style: fredoka(17, p.ink))),
+            LineIcon('lock', color: p.ink, size: 20),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
@@ -424,7 +451,7 @@ Widget howSheet(BuildContext context, Game g) {
       row(
         const LineIcon('hat', color: Color(0xFF000000), size: 40),
         'Party hats',
-        'Every level hides 3 party hats. Collect them to unlock new outfits in the closet.',
+        'Every stage hides 3 party hats. Collect them to unlock new outfits in the closet.',
       ),
       body(context, 'Puppy speed is extra gentle. Switch to Ninja speed in the pause menu for a challenge.'),
     ],

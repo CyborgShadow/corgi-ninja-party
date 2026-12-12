@@ -84,7 +84,7 @@ void main() {
         }
 
         await shot('1-start');
-        for (final (n, tag) in [(0, '2-park'), (6, '3-bamboo'), (12, '4-rooftops')]) {
+        for (final (n, tag) in [(0, '2-park'), (10, '3-bamboo'), (20, '4-rooftops')]) {
           g.startLevel(n);
           final s = g.sim;
           // Run until a ninja pup is winding up a throw near the hero.
@@ -115,6 +115,11 @@ void main() {
         await shot('6-house');
         g.open(Sheet.levels);
         await shot('6b-house-levels');
+        g.close();
+        expect(g.sheet, Sheet.house);
+        g.open(Sheet.book);
+        await tester.pump(const Duration(milliseconds: 600));
+        await shot('6c-book');
         g.close();
         expect(g.sheet, Sheet.house);
         g.startLevel(4);

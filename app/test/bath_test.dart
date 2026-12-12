@@ -59,7 +59,7 @@ void main() {
           setView(tester, size, pad, scale, dark);
           final sounds = <String>[];
           var done = 0;
-          final world = e.key.length % 3;
+          final world = e.key.length % 10;
           await tester.pumpWidget(
             host(
               BathScene(

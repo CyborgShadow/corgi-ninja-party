@@ -1,5 +1,5 @@
 // All Corgi Ninja Party art is drawn in code: corgis, ninja pups, foam stars,
-// treats, party hats and the three worlds. Drawings are in tile units with the
+// treats, party hats and the ten worlds. Drawings are in tile units with the
 // origin at the feet, so the same code draws the game world and menu pictures.
 import 'dart:math' as math;
 
@@ -44,7 +44,21 @@ List<int> unlockedLooks(int hats) => [
 ];
 
 /// Ninja pup hood colors, one per world.
-const ninjaHoods = [Color(0xFF6B4BD6), Color(0xFF1E9C8A), Color(0xFFE0457B)];
+const ninjaHoods = [
+  Color(0xFF6B4BD6), // Sunny Park: purple
+  Color(0xFF1E9C8A), // Bamboo Grove: teal
+  Color(0xFFE0457B), // Lantern Rooftops: pink
+  Color(0xFF23408E), // Seaside Boardwalk: sailor navy
+  Color(0xFF3A8F3A), // Pumpkin Orchard: leaf green
+  Color(0xFFC2185B), // Snowball Hills: raspberry
+  Color(0xFF3A3A4E), // Cactus Canyon: classic ninja charcoal
+  Color(0xFFD63A3A), // Mushroom Woods: toadstool red
+  Color(0xFF1BA5D8), // Candy Clouds: sky blue
+  Color(0xFFB48CFF), // Starlight Skyway: glowing lavender
+];
+
+/// The ninja hood color for world [w] (any number; wraps around).
+Color hoodOf(int w) => ninjaHoods[w % ninjaHoods.length];
 
 /// Draws a corgi standing at the origin (feet), about 1.25 tiles tall, facing
 /// right unless [facing] is -1. [hood] makes it a ninja pup.
@@ -446,6 +460,9 @@ class Theme3 {
   });
 }
 
+/// The look of world [w] (any number; wraps around).
+Theme3 themeOf(int w) => themes[w % themes.length];
+
 const themes = [
   // Sunny Park
   Theme3(
@@ -485,6 +502,98 @@ const themes = [
     Color(0xFFC9733D),
     Color(0xFF8E4A24),
     Color(0xFFFFF0B3),
+    night: true,
+  ),
+  // Seaside Boardwalk: far is the sea, near is the surf.
+  Theme3(
+    Color(0xFF5EC8FF),
+    Color(0xFFE9FBFF),
+    Color(0xFF2FA6D9),
+    Color(0xFF7FDDEB),
+    Color(0xFFE7C27D),
+    Color(0xFFFFF0C4),
+    Color(0xFFCFA161),
+    Color(0xFFD99B5C),
+    Color(0xFFA8693A),
+    Color(0xFFFFE45C),
+  ),
+  // Pumpkin Orchard
+  Theme3(
+    Color(0xFFFFAF73),
+    Color(0xFFFFF0D2),
+    Color(0xFFE09A6A),
+    Color(0xFFB9A14A),
+    Color(0xFF8B5A3C),
+    Color(0xFFE3A93A),
+    Color(0xFF6E452C),
+    Color(0xFFC77A44),
+    Color(0xFF8E4F26),
+    Color(0xFFFFD45C),
+  ),
+  // Snowball Hills
+  Theme3(
+    Color(0xFF8ED0FF),
+    Color(0xFFF2FBFF),
+    Color(0xFFDCEEFF),
+    Color(0xFFB7DCF4),
+    Color(0xFF86A9D6),
+    Color(0xFFFFFFFF),
+    Color(0xFF6E92C2),
+    Color(0xFFC98A5A),
+    Color(0xFF8E5A34),
+    Color(0xFFFFF0A0),
+  ),
+  // Cactus Canyon: far is the mesas, near is the dunes.
+  Theme3(
+    Color(0xFF66C7F0),
+    Color(0xFFFFE6B0),
+    Color(0xFFE5865A),
+    Color(0xFFF2B872),
+    Color(0xFFC8643C),
+    Color(0xFFF5C46E),
+    Color(0xFFA24E2C),
+    Color(0xFF9A6B4A),
+    Color(0xFF6E4A30),
+    Color(0xFFFFF3A0),
+  ),
+  // Mushroom Woods (dusky)
+  Theme3(
+    Color(0xFF3E6E8E),
+    Color(0xFFC3B2EE),
+    Color(0xFF3F7468),
+    Color(0xFF3C8A62),
+    Color(0xFF6B4A3A),
+    Color(0xFF6CC46A),
+    Color(0xFF54382A),
+    Color(0xFFB88A5A),
+    Color(0xFF7D5634),
+    Color(0xFFFFE9A8),
+  ),
+  // Candy Clouds: far is cotton candy, the ground is frosted chocolate.
+  Theme3(
+    Color(0xFFFFA8D8),
+    Color(0xFFFFF0FA),
+    Color(0xFFFFD3EE),
+    Color(0xFFC6B3FF),
+    Color(0xFF8B5A3C),
+    Color(0xFFFF7EB6),
+    Color(0xFFFFF0A0),
+    Color(0xFFF2C47E),
+    Color(0xFFC98E48),
+    Color(0xFFFFF6B0),
+  ),
+  // Starlight Skyway (night)
+  Theme3(
+    Color(0xFF0F1446),
+    Color(0xFF4A3496),
+    Color(0xFF2E2878),
+    Color(0xFF221D62),
+    Color(0xFF2E2970),
+    Color(0xFF7FE3FF),
+    Color(0xFF5A52B8),
+    Color(0xFFFFC94A),
+    Color(0xFFB9851E),
+    Color(0xFFFFF6C8),
     night: true,
   ),
 ];

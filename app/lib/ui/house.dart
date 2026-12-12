@@ -10,19 +10,55 @@ import '../dogs.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// "3 of 15 friends moved in".
+/// "3 of 100 friends moved in".
 String houseFriendsLabel(int dogs) => '${dogs.clamp(0, breeds.length)} of ${breeds.length} friends moved in';
 
+/// How many dogs fit in the room at once on a screen this size.
+int houseRoomFor(Size s) {
+  if (s.width < 360 || s.height < 480) return 8;
+  if (s.width < 600) return 10;
+  if (s.height < 560 || s.width < 1000) return 12;
+  return 16;
+}
+
+/// Which dogs come to the room: the new arrival, then the most recent
+/// friends, then a few older friends that change from visit to visit (with at
+/// least one wiener dog when you have one).
+List<int> houseCrowd(int dogs, {int? newDog, int max = 16, int seed = 0}) {
+  final owned = dogs.clamp(0, breeds.length);
+  final ids = <int>{};
+  if (newDog != null && newDog >= 0 && newDog < breeds.length) ids.add(newDog);
+  if (max <= 0) return ids.toList();
+  final recent = math.max(1, (max * .6).ceil());
+  for (var i = owned - 1; i >= 0 && ids.length < recent; i--) {
+    ids.add(i);
+  }
+  final older = [
+    for (var i = 0; i < owned; i++)
+      if (!ids.contains(i)) i,
+  ]..shuffle(math.Random(seed * 7919 + owned * 31 + 1));
+  if (!ids.any((i) => breeds[i].wiener)) {
+    final w = older.indexWhere((i) => breeds[i].wiener);
+    if (w > 0) older.insert(0, older.removeAt(w));
+  }
+  for (final i in older) {
+    if (ids.length >= max) break;
+    ids.add(i);
+  }
+  return ids.toList();
+}
+
 class HouseScreen extends StatefulWidget {
-  final int dogs; // how many have moved in: breeds[0..dogs-1]
+  final int dogs; // how many have moved in: breedAt(0..dogs-1)
   final int? newDog; // the one who just arrived (walks in through the door)
   final int look; // hero outfit
-  final int world; // 0..2, the view out of the window
+  final int world; // 0..9, the view out of the window
   final Widget? card; // optional results card
   final String nextLabel;
   final VoidCallback onNext;
   final VoidCallback? onReplay;
   final VoidCallback onLevels, onCloset, onTitle;
+  final VoidCallback? onDogBook; // opens the dog book (a sticker album of every dog)
   final void Function(String sound)? onSound;
   const HouseScreen({
     super.key,
@@ -37,6 +73,7 @@ class HouseScreen extends StatefulWidget {
     required this.onLevels,
     required this.onCloset,
     required this.onTitle,
+    this.onDogBook,
     this.onSound,
   });
   @override
@@ -67,8 +104,8 @@ class _Pal {
     if (act == _Do.walk) act = _Do.idle;
   }
   bool get hero => breed < 0;
-  double get width => hero ? 1.25 : dogBounds(breeds[breed]).width;
-  double get height => hero ? 1.3 : -dogBounds(breeds[breed]).top;
+  double get width => hero ? 1.25 : dogBounds(breedAt(breed)).width;
+  double get height => hero ? 1.3 : -dogBounds(breedAt(breed)).top;
 }
 
 /// Where everything sits in the room for one screen size.
@@ -184,12 +221,15 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   double _bubbleAt = -9;
   double _arriveAt = 0;
   bool _doorOpen = false;
+  int _room = 0; // how many dogs fit (0 until the screen size is known)
+  static int _visits = 0; // turns the older friends who drop by
 
   double get now => _clock.value;
 
   @override
   void initState() {
     super.initState();
+    _visits++;
     _cast();
     if (widget.newDog != null) {
       _doorOpen = true;
@@ -200,9 +240,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   }
 
   void _cast() {
-    final ids = <int>{for (var i = 0; i < widget.dogs.clamp(0, breeds.length); i++) i};
-    final nd = widget.newDog;
-    if (nd != null && nd >= 0 && nd < breeds.length) ids.add(nd);
+    final ids = houseCrowd(widget.dogs, newDog: widget.newDog, max: _room == 0 ? 16 : _room, seed: _visits);
     _pals = [_Pal(-1), for (final i in ids) _Pal(i)];
     _layout = null;
     _bubble = null;
@@ -212,6 +250,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   void didUpdateWidget(HouseScreen old) {
     super.didUpdateWidget(old);
     if (old.dogs != widget.dogs || old.newDog != widget.newDog) {
+      _visits++;
       _cast();
       _arriveAt = now;
       _doorOpen = widget.newDog != null;
@@ -223,6 +262,11 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
+    final room = houseRoomFor(MediaQuery.sizeOf(context));
+    if (room != _room) {
+      _room = room;
+      _cast();
+    }
     if (_still) {
       if (_ticker.isActive) _ticker.stop();
       _doorOpen = false;
@@ -259,7 +303,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
     if (identical(p, _newcomer) && now - _arriveAt < _arriveSecs + 1.6) return;
     p.timer -= dt;
     if (p.act == _Do.walk) {
-      final speed = breeds[p.breed].bodyLen > 1.6 ? .7 : .5;
+      final speed = breedAt(p.breed).bodyLen > 1.6 ? .7 : .5;
       final step = speed * dt;
       if ((p.target - p.dx).abs() <= step) {
         p.dx = p.target;
@@ -369,7 +413,7 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
       if (p.hero) {
         box = Rect.fromLTRB(x - .62 * sc, y - 1.25 * sc, x + .62 * sc, y);
       } else {
-        final b = dogBounds(breeds[p.breed]);
+        final b = dogBounds(breedAt(p.breed));
         final lx = facing > 0 ? b.left : -b.right, rx = facing > 0 ? b.right : -b.left;
         box = Rect.fromLTRB(x + lx * sc, y + b.top * sc, x + rx * sc, y);
       }
@@ -475,15 +519,21 @@ class _HouseScreenState extends State<HouseScreen> with SingleTickerProviderStat
             widget.onNext();
           },
         ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            if (widget.onReplay != null) _small('Play again', widget.onReplay!),
-            _small('Levels', widget.onLevels),
-            _small('Closet', widget.onCloset),
-          ],
+        // The small buttons keep their text a little smaller so all four fit
+        // on small phones with big text.
+        MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(maxScaleFactor: 1.3)),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (widget.onReplay != null) _small('Play again', widget.onReplay!),
+              _small('Levels', widget.onLevels),
+              _small('Closet', widget.onCloset),
+              if (widget.onDogBook != null) _small('Dog book', widget.onDogBook!),
+            ],
+          ),
         ),
       ],
     );
@@ -592,7 +642,7 @@ class _Banner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final b = breeds[dog];
+    final b = breedAt(dog);
     return Semantics(
       liveRegion: true,
       child: Container(
@@ -675,7 +725,7 @@ class _PalsPainter extends CustomPainter {
         c.drawOval(Rect.fromCenter(center: Offset.zero, width: 1.1, height: .1), fill(const Color(0x22000000)));
         paintCorgi(c, pose: p, t: sh.t, facing: sh.facing, look: look, blink: blink);
       } else {
-        paintDog(c, breeds[sh.pal.breed], pose: sh.pose as DogPose, t: sh.t, facing: sh.facing);
+        paintDog(c, breedAt(sh.pal.breed), pose: sh.pose as DogPose, t: sh.t, facing: sh.facing);
       }
       c.restore();
     }
@@ -703,7 +753,7 @@ class _PalsPainter extends CustomPainter {
     final bi = st._bubble;
     if (bi != null && bi < st._pals.length && (st._still || st.now - st._bubbleAt < 2.6)) {
       final sh = shots.firstWhere((x) => identical(x.pal, st._pals[bi]));
-      final text = sh.pal.hero ? 'You! Home sweet home.' : breeds[sh.pal.breed].title;
+      final text = sh.pal.hero ? 'You! Home sweet home.' : breedAt(sh.pal.breed).title;
       _bubble(c, s, sh.box, text);
     }
   }
@@ -855,7 +905,7 @@ class _RoomPainter extends CustomPainter {
   }
 
   void _window(Canvas c, Rect r) {
-    final th = themes[world.clamp(0, 2)];
+    final th = themeOf(world);
     final frame = dark ? const Color(0xFFFFF4E2) : const Color(0xFFFFFFFF);
     c.drawRRect(RRect.fromRectAndRadius(r.inflate(7), const Radius.circular(10)), fill(frame));
     c.save();
@@ -906,6 +956,113 @@ class _RoomPainter extends CustomPainter {
           final o = Offset(x0 + rw * (.2 + i * .3), y0 + rh * .32 + (i % 2) * rh * .06);
           c.drawOval(Rect.fromCenter(center: o, width: rw * .07, height: rh * .11), fill(const Color(0xFFFF5F7E)));
         }
+      case 3:
+        // The sea with a little sailboat.
+        c.drawRect(Rect.fromLTRB(x0, y0 + rh * .58, x0 + rw, y0 + rh), fill(th.far));
+        c.drawRect(Rect.fromLTRB(x0, y0 + rh * .72, x0 + rw, y0 + rh), fill(th.near));
+        final b = Offset(x0 + rw * .3, y0 + rh * .6);
+        c.drawPath(
+          Path()
+            ..moveTo(b.dx - rw * .08, b.dy)
+            ..lineTo(b.dx + rw * .08, b.dy)
+            ..lineTo(b.dx + rw * .05, b.dy + rh * .05)
+            ..lineTo(b.dx - rw * .05, b.dy + rh * .05)
+            ..close(),
+          fill(const Color(0xFFFF6B6B)),
+        );
+        c.drawPath(
+          Path()
+            ..moveTo(b.dx, b.dy - rh * .02)
+            ..lineTo(b.dx, b.dy - rh * .2)
+            ..lineTo(b.dx - rw * .08, b.dy - rh * .02)
+            ..close(),
+          fill(const Color(0xFFFFFFFF)),
+        );
+      case 4:
+        // Pumpkins in the field.
+        for (var i = 0; i < 3; i++) {
+          final o = Offset(x0 + rw * (.2 + i * .3), y0 + rh * (.8 - (i % 2) * .03));
+          final pr = rh * (.07 + (i % 2) * .02);
+          c.drawOval(Rect.fromCenter(center: o, width: pr * 2.6, height: pr * 2), fill(const Color(0xFFF28A1E)));
+          c.drawOval(Rect.fromCenter(center: o, width: pr * 1.1, height: pr * 2), fill(const Color(0xFFFF9F2E)));
+          c.drawRect(Rect.fromLTWH(o.dx - 1.5, o.dy - pr * 1.4, 3, pr * .5), fill(const Color(0xFF4E8A2E)));
+        }
+      case 5:
+        // A snowman and falling snow.
+        final pine = Offset(x0 + rw * .68, y0 + rh * .86);
+        for (var i = 0; i < 2; i++) {
+          final by = pine.dy - rh * (.05 + i * .13);
+          c.drawPath(
+            Path()
+              ..moveTo(pine.dx - rw * (.1 - i * .025), by)
+              ..lineTo(pine.dx, by - rh * .2)
+              ..lineTo(pine.dx + rw * (.1 - i * .025), by)
+              ..close(),
+            fill(const Color(0xFF2F9E7A)),
+          );
+        }
+        final o = Offset(x0 + rw * .3, y0 + rh * .78);
+        c.drawCircle(o, rh * .1 + 2, fill(const Color(0xFF9FC4E8)));
+        c.drawCircle(o - Offset(0, rh * .15), rh * .07 + 2, fill(const Color(0xFF9FC4E8)));
+        c.drawCircle(o, rh * .1, fill(const Color(0xFFFFFFFF)));
+        c.drawCircle(o - Offset(0, rh * .15), rh * .07, fill(const Color(0xFFFFFFFF)));
+        c.drawRect(Rect.fromCenter(center: o - Offset(0, rh * .09), width: rh * .14, height: rh * .03), fill(const Color(0xFF3FA7FF)));
+        c.drawCircle(o - Offset(-rh * .025, rh * .16), 1.4, fill(ink));
+        for (var i = 0; i < 12; i++) {
+          c.drawCircle(Offset(x0 + rw * ((i * .41) % 1), y0 + rh * ((i * .29) % .8)), 2, fill(const Color(0xEEFFFFFF)));
+        }
+      case 6:
+        // A mesa and a cactus.
+        c.drawPath(
+          Path()
+            ..moveTo(x0 + rw * .45, y0 + rh * .85)
+            ..lineTo(x0 + rw * .55, y0 + rh * .45)
+            ..lineTo(x0 + rw * .95, y0 + rh * .45)
+            ..lineTo(x0 + rw * 1.05, y0 + rh * .85)
+            ..close(),
+          fill(th.far),
+        );
+        final cx = x0 + rw * .25;
+        final green = fill(const Color(0xFF4DB36A));
+        c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .035, y0 + rh * .45, cx + rw * .035, y0 + rh * .86), Radius.circular(rw * .035)),
+          green,
+        );
+        c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTRB(cx - rw * .12, y0 + rh * .52, cx - rw * .06, y0 + rh * .68), Radius.circular(rw * .03)),
+          green,
+        );
+        c.drawRect(Rect.fromLTRB(cx - rw * .1, y0 + rh * .63, cx, y0 + rh * .68), green);
+        c.drawCircle(Offset(cx, y0 + rh * .45), rw * .025, fill(const Color(0xFFFF7EB6)));
+      case 7:
+        // A big spotty mushroom and fireflies.
+        final o = Offset(x0 + rw * .3, y0 + rh * .5);
+        c.drawRect(Rect.fromLTRB(o.dx - rw * .04, o.dy, o.dx + rw * .04, y0 + rh * .86), fill(const Color(0xFFF6EAD7)));
+        c.drawArc(Rect.fromCenter(center: o, width: rw * .4, height: rh * .32), math.pi, math.pi, true, fill(const Color(0xFFE94F4F)));
+        c.drawCircle(o - Offset(rw * .07, rh * .07), rw * .03, fill(const Color(0xFFFFFFFF)));
+        c.drawCircle(o - Offset(-rw * .06, rh * .09), rw * .025, fill(const Color(0xFFFFFFFF)));
+        for (var i = 0; i < 6; i++) {
+          final f = Offset(x0 + rw * (.15 + (i * .37) % .8), y0 + rh * (.3 + (i * .23) % .45));
+          c.drawCircle(f, 5, fill(const Color(0x44FFF08C)));
+          c.drawCircle(f, 1.8, fill(const Color(0xFFFFF8BE)));
+        }
+      case 8:
+        // Cotton candy clouds and a lollipop.
+        for (var i = 0; i < 4; i++) {
+          c.drawCircle(Offset(x0 + rw * (.1 + i * .28), y0 + rh * .72), rh * .16, fill(th.far));
+        }
+        final o = Offset(x0 + rw * .28, y0 + rh * .48);
+        c.drawLine(o, Offset(o.dx, y0 + rh * .86), stroke(const Color(0xFFFFFFFF), 3));
+        c.drawCircle(o, rh * .1, fill(const Color(0xFFFF5FA2)));
+        c.drawArc(Rect.fromCircle(center: o, radius: rh * .06), 0, 4.5, false, stroke(const Color(0xFFFFFFFF), 2.5));
+      case 9:
+        // A ringed planet among the stars.
+        final o = Offset(x0 + rw * .3, y0 + rh * .45);
+        final ring = Rect.fromCenter(center: o, width: rw * .38, height: rh * .1);
+        final rp = stroke(const Color(0xFFFFD27A), 3);
+        c.drawArc(ring, math.pi, math.pi, false, rp);
+        c.drawCircle(o, rh * .1, fill(const Color(0xFFFF8FC0)));
+        c.drawArc(ring, 0, math.pi, false, rp);
       default:
         // A round park tree.
         c.drawRect(Rect.fromLTWH(x0 + rw * .25, y0 + rh * .45, rw * .05, rh * .4), fill(th.ledgeDark));
@@ -962,7 +1119,7 @@ class _RoomPainter extends CustomPainter {
     final arch = RRect.fromRectAndCorners(r, topLeft: Radius.circular(d.width / 2), topRight: Radius.circular(d.width / 2));
     c.drawRRect(arch.inflate(5), fill(dark ? const Color(0xFF2F2052) : const Color(0xFFFFFFFF)));
     if (doorOpen) {
-      final th = themes[world.clamp(0, 2)];
+      final th = themeOf(world);
       c.drawRRect(
         arch,
         Paint()

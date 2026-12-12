@@ -73,7 +73,7 @@ class StagePainter extends CustomPainter {
   @override
   void paint(Canvas c, Size size) {
     final sim = g.sim;
-    final th = themes[g.world];
+    final th = themeOf(g.world);
     final time = clock();
     _sky(c, size, th, time);
     final s = cam.scale;
@@ -87,7 +87,7 @@ class StagePainter extends CustomPainter {
     // Party gate.
     c.save();
     c.translate(sim.gateX + 1.2, -sim.level.groundTop(sim.gateX.floor()).toDouble());
-    paintGate(c, time, a: ninjaHoods[g.world], b: const Color(0xFFFFD23F));
+    paintGate(c, time, a: hoodOf(g.world), b: const Color(0xFFFFD23F));
     c.restore();
     for (final p in sim.posts) {
       c.save();
@@ -144,83 +144,363 @@ class StagePainter extends CustomPainter {
       c.drawCircle(sun, s * 1.4, fill(th.sun.withValues(alpha: .35)));
       c.drawCircle(sun, s * 1.0, fill(th.sun));
     }
-    // Clouds drift slowly with a little parallax.
-    if (!th.night) {
-      for (var k = 0; k < 5; k++) {
+    final world = g.world;
+    if (world == 9) _planets(c, size, time);
+    // Clouds drift slowly with a little parallax (none in the dusky woods).
+    if (!th.night && world != 7) {
+      final col = world == 8 ? const Color(0xEEFFE6F4) : const Color(0xDDFFFFFF);
+      for (var k = 0; k < (world == 6 ? 3 : 5); k++) {
         final span = w + s * 8;
         final x = ((k * 397 + time * s * .15 - cam.x * s * .1) % span + span) % span - s * 4;
         final y = h * (.1 + (k * .13) % .35);
-        _cloud(c, Offset(x, y), s * (1 + (k % 3) * .3));
+        _cloud(c, Offset(x, y), s * (1 + (k % 3) * .3), col);
       }
     }
-    // Far hills (or a little town at night), very slow.
+    // Far scenery, very slow: hills, a little town, the sea, mesas or cotton candy.
     final baseY = size.height + cam.bottom * s - 2 * s;
-    if (th.night) {
-      final bw = s * 2.2;
-      final shift = cam.x * s * .25;
-      final i0 = (shift / bw).floor() - 1;
-      for (var i = i0; i < i0 + w / bw + 3; i++) {
-        final hsh = (i * 2654435761) & 0xFFFF;
-        final bx = i * bw - shift;
-        final bh = s * (3 + (hsh % 5) * .7);
-        final r = Rect.fromLTRB(bx + s * .1, baseY - bh, bx + bw - s * .1, h);
-        c.drawRect(r, fill(th.far));
-        // A pointy roof on some.
-        if (hsh % 3 == 0) {
-          c.drawPath(
-            Path()
-              ..moveTo(r.left - s * .2, r.top)
-              ..lineTo(r.center.dx, r.top - s * .7)
-              ..lineTo(r.right + s * .2, r.top)
-              ..close(),
-            fill(th.far),
-          );
-        }
-        for (var row = 0; row < 4; row++) {
-          for (var col = 0; col < 2; col++) {
-            if ((hsh >> (row * 2 + col)) & 1 == 0) continue;
-            c.drawRRect(
-              RRect.fromRectAndRadius(
-                Rect.fromLTWH(r.left + s * (.35 + col * .9), r.top + s * (.45 + row * .75), s * .45, s * .4),
-                Radius.circular(s * .08),
-              ),
-              fill(const Color(0xCCFFD98A)),
-            );
-          }
-        }
-      }
+    switch (world) {
+      case 2:
+        _town(c, size, th, baseY);
+      case 3:
+        _sea(c, size, th, baseY, time);
+      case 6:
+        _mesas(c, size, th, baseY);
+      case 8:
+        _cottonCandy(c, size, th, baseY);
+      default:
+        _hills(c, size, th.far, baseY, .25, 2.4, .9, .7);
+        if (world == 7) _bigMushrooms(c, size, th, baseY);
+        if (world == 5) _farPines(c, size, baseY);
+    }
+    // Near hills (the surf at the seaside, low dunes in the canyon).
+    if (world == 3) {
+      _surf(c, size, th, baseY, time);
+    } else if (world == 6) {
+      _hills(c, size, th.near, baseY, .5, 1.0, .35, .3);
     } else {
-      final far = Path()..moveTo(0, h);
-      for (var px = 0.0; px <= w + 8; px += 8) {
-        final wx = px / s + cam.x * .25;
-        far.lineTo(px, baseY - s * (2.4 + math.sin(wx * .35) * .9 + math.sin(wx * .13 + 1) * .7));
-      }
-      far
-        ..lineTo(w + 8, h)
-        ..close();
-      c.drawPath(far, fill(th.far));
+      _hills(c, size, th.near, baseY, .5, 1.3, .6, .5);
     }
-    // Near hills.
-    final near = Path()..moveTo(0, h);
-    for (var px = 0.0; px <= w + 8; px += 8) {
-      final wx = px / s + cam.x * .5;
-      near.lineTo(px, baseY - s * (1.3 + math.sin(wx * .5 + 2) * .6 + math.sin(wx * .21) * .5));
+    // Things in the air: falling leaves, snowflakes, fireflies.
+    switch (world) {
+      case 4:
+        _leaves(c, size, time);
+      case 5:
+        _snow(c, size, time);
+      case 7:
+        _fireflies(c, size, time);
     }
-    near
-      ..lineTo(w + 8, h)
-      ..close();
-    c.drawPath(near, fill(th.near));
   }
 
-  void _cloud(Canvas c, Offset o, double s) {
-    final p = fill(const Color(0xDDFFFFFF));
+  /// A rolling hill line at [par] parallax, [lift] tiles above the base.
+  void _hills(Canvas c, Size size, Color col, double baseY, double par, double lift, double a1, double a2) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final p = Path()..moveTo(0, h);
+    final phase = par < .4 ? 0.0 : 2.0;
+    final f1 = par < .4 ? .35 : .5, f2 = par < .4 ? .13 : .21;
+    for (var px = 0.0; px <= w + 8; px += 8) {
+      final wx = px / s + cam.x * par;
+      p.lineTo(px, baseY - s * (lift + math.sin(wx * f1 + phase) * a1 + math.sin(wx * f2 + (par < .4 ? 1 : 0)) * a2));
+    }
+    p
+      ..lineTo(w + 8, h)
+      ..close();
+    c.drawPath(p, fill(col));
+  }
+
+  /// Hill height (pixels from the top) of the far hills at screen x.
+  double _farHillY(double px, double baseY) {
+    final s = cam.scale;
+    final wx = px / s + cam.x * .25;
+    return baseY - s * (2.4 + math.sin(wx * .35) * .9 + math.sin(wx * .13 + 1) * .7);
+  }
+
+  void _town(Canvas c, Size size, Theme3 th, double baseY) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final bw = s * 2.2;
+    final shift = cam.x * s * .25;
+    final i0 = (shift / bw).floor() - 1;
+    for (var i = i0; i < i0 + w / bw + 3; i++) {
+      final hsh = (i * 2654435761) & 0xFFFF;
+      final bx = i * bw - shift;
+      final bh = s * (3 + (hsh % 5) * .7);
+      final r = Rect.fromLTRB(bx + s * .1, baseY - bh, bx + bw - s * .1, h);
+      c.drawRect(r, fill(th.far));
+      // A pointy roof on some.
+      if (hsh % 3 == 0) {
+        c.drawPath(
+          Path()
+            ..moveTo(r.left - s * .2, r.top)
+            ..lineTo(r.center.dx, r.top - s * .7)
+            ..lineTo(r.right + s * .2, r.top)
+            ..close(),
+          fill(th.far),
+        );
+      }
+      for (var row = 0; row < 4; row++) {
+        for (var col = 0; col < 2; col++) {
+          if ((hsh >> (row * 2 + col)) & 1 == 0) continue;
+          c.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(r.left + s * (.35 + col * .9), r.top + s * (.45 + row * .75), s * .45, s * .4),
+              Radius.circular(s * .08),
+            ),
+            fill(const Color(0xCCFFD98A)),
+          );
+        }
+      }
+    }
+  }
+
+  /// The far sea with a flat horizon, sparkles and a little sailboat.
+  void _sea(Canvas c, Size size, Theme3 th, double baseY, double time) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final top = baseY - s * 2.6;
+    c.drawRect(Rect.fromLTRB(0, top, w, h), fill(th.far));
+    c.drawRect(Rect.fromLTRB(0, top, w, top + s * .12), fill(const Color(0x66FFFFFF)));
+    // Sparkles on the water.
+    final shine = stroke(const Color(0x88FFFFFF), s * .06);
+    for (var k = 0; k < 14; k++) {
+      final span = w + s * 2;
+      final x = ((k * 233.0 - cam.x * s * .2) % span + span) % span - s;
+      final y = top + s * (.4 + (k * .37) % 1.4);
+      final len = s * (.25 + .15 * math.sin(time * 2 + k));
+      c.drawLine(Offset(x - len, y), Offset(x + len, y), shine);
+    }
+    // A sailboat bobbing far away.
+    final span = w + s * 6;
+    final bx = ((w * .3 + time * s * .08 - cam.x * s * .15) % span + span) % span - s * 3;
+    final by = top + s * .55 + math.sin(time * 1.5) * s * .05;
+    c.drawPath(
+      Path()
+        ..moveTo(bx - s * .55, by)
+        ..lineTo(bx + s * .55, by)
+        ..lineTo(bx + s * .35, by + s * .25)
+        ..lineTo(bx - s * .35, by + s * .25)
+        ..close(),
+      fill(const Color(0xFFFF6B6B)),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(bx - s * .04, by - s * .08)
+        ..lineTo(bx - s * .04, by - s * .95)
+        ..lineTo(bx - s * .5, by - s * .08)
+        ..close(),
+      fill(const Color(0xFFFFFFFF)),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(bx + s * .04, by - s * .08)
+        ..lineTo(bx + s * .04, by - s * .75)
+        ..lineTo(bx + s * .38, by - s * .08)
+        ..close(),
+      fill(const Color(0xFFFFE066)),
+    );
+  }
+
+  /// Turquoise surf with rolling foam just behind the beach.
+  void _surf(Canvas c, Size size, Theme3 th, double baseY, double time) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final p = Path()..moveTo(0, h);
+    final top = Path();
+    for (var px = 0.0; px <= w + 8; px += 8) {
+      final wx = px / s + cam.x * .5;
+      final y = baseY - s * (1.1 + math.sin(wx * 1.4 + time * 1.6) * .12 + math.sin(wx * .3) * .15);
+      p.lineTo(px, y);
+      if (px == 0) {
+        top.moveTo(px, y);
+      } else {
+        top.lineTo(px, y);
+      }
+    }
+    p
+      ..lineTo(w + 8, h)
+      ..close();
+    c.drawPath(p, fill(th.near));
+    c.drawPath(top, stroke(const Color(0xDDFFFFFF), s * .1));
+  }
+
+  /// Flat-topped red rock mesas in the far distance.
+  void _mesas(Canvas c, Size size, Theme3 th, double baseY) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final lightTop = fill(Color.lerp(th.far, const Color(0xFFFFFFFF), .22)!);
+    final band = fill(Color.lerp(th.far, const Color(0xFF000000), .08)!);
+    final body = fill(th.far);
+    final bw = s * 3.2;
+    final shift = cam.x * s * .25;
+    final i0 = (shift / bw).floor() - 1;
+    c.drawRect(Rect.fromLTRB(0, baseY - s * 1.4, w, h), body);
+    for (var i = i0; i < i0 + w / bw + 3; i++) {
+      final hsh = (i * 2654435761) & 0xFFFF;
+      if (hsh % 3 == 1) continue;
+      final cx = i * bw - shift;
+      final mw = s * (1.6 + (hsh % 4) * .6);
+      final mh = s * (2.4 + (hsh % 5) * .45);
+      final top = baseY - mh;
+      final r = Path()
+        ..moveTo(cx - mw / 2 - s * .5, baseY - s * 1.3)
+        ..lineTo(cx - mw / 2, top)
+        ..lineTo(cx + mw / 2, top)
+        ..lineTo(cx + mw / 2 + s * .5, baseY - s * 1.3)
+        ..close();
+      c.drawPath(r, body);
+      c.drawRect(Rect.fromLTRB(cx - mw / 2, top, cx + mw / 2, top + s * .22), lightTop);
+      c.drawRect(Rect.fromLTRB(cx - mw / 2 - s * .2, top + mh * .45, cx + mw / 2 + s * .2, top + mh * .45 + s * .14), band);
+    }
+  }
+
+  /// Big puffy cotton candy clouds instead of hills.
+  void _cottonCandy(Canvas c, Size size, Theme3 th, double baseY) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final body = fill(th.far);
+    final hi = fill(const Color(0x66FFFFFF));
+    final bw = s * 1.6;
+    final shift = cam.x * s * .25;
+    final i0 = (shift / bw).floor() - 2;
+    c.drawRect(Rect.fromLTRB(0, baseY - s * 2.2, w, h), body);
+    for (var i = i0; i < i0 + w / bw + 4; i++) {
+      final hsh = (i * 2654435761) & 0xFFFF;
+      final o = Offset(i * bw - shift, baseY - s * (2.3 + (hsh % 4) * .35));
+      final r = s * (1.0 + (hsh % 3) * .25);
+      c.drawCircle(o, r, body);
+      c.drawCircle(o + Offset(-r * .3, -r * .35), r * .35, hi);
+    }
+    // A second, sunnier row in front.
+    final row2 = fill(const Color(0xFFFFF0F8));
+    final shift2 = cam.x * s * .35;
+    final j0 = (shift2 / bw).floor() - 2;
+    c.drawRect(Rect.fromLTRB(0, baseY - s * 1.2, w, h), row2);
+    for (var i = j0; i < j0 + w / bw + 4; i++) {
+      final hsh = (i * 40503) & 0xFFFF;
+      c.drawCircle(Offset(i * bw - shift2, baseY - s * (1.3 + (hsh % 3) * .2)), s * (.7 + (hsh % 2) * .2), row2);
+    }
+  }
+
+  /// Giant spotty mushrooms standing on the far hills.
+  void _bigMushrooms(Canvas c, Size size, Theme3 th, double baseY) {
+    final s = cam.scale, w = size.width;
+    final stem = fill(Color.lerp(const Color(0xFFE9DCC8), th.far, .35)!);
+    final caps = [const Color(0xFFE76F8A), const Color(0xFFF2A65A), const Color(0xFFB98CE0)];
+    final spot = fill(const Color(0x99FFFFFF));
+    final bw = s * 4.5;
+    final shift = cam.x * s * .25;
+    final i0 = (shift / bw).floor() - 1;
+    for (var i = i0; i < i0 + w / bw + 3; i++) {
+      final hsh = (i * 2654435761) & 0xFFFF;
+      final x = i * bw - shift + (hsh % 7) * s * .3;
+      final gy = _farHillY(x, baseY) + s * .3;
+      final tall = s * (1.6 + (hsh % 3) * .5);
+      final cw = s * (1.6 + (hsh % 2) * .5);
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(x - s * .2, gy - tall, x + s * .2, gy), Radius.circular(s * .1)), stem);
+      final cap = Rect.fromCenter(center: Offset(x, gy - tall), width: cw, height: cw * .9);
+      c.drawArc(cap, math.pi, math.pi, true, fill(Color.lerp(caps[hsh % 3], th.far, .3)!));
+      c.drawCircle(Offset(x - cw * .2, gy - tall - cw * .2), s * .12, spot);
+      c.drawCircle(Offset(x + cw * .18, gy - tall - cw * .12), s * .09, spot);
+    }
+  }
+
+  /// Snowy pine trees on the far hills.
+  void _farPines(Canvas c, Size size, double baseY) {
+    final s = cam.scale, w = size.width;
+    final pine = fill(const Color(0xFF9CC9C0));
+    final snow = fill(const Color(0xFFFFFFFF));
+    final bw = s * 1.6;
+    final shift = cam.x * s * .25;
+    final i0 = (shift / bw).floor() - 1;
+    for (var i = i0; i < i0 + w / bw + 3; i++) {
+      final hsh = (i * 2654435761) & 0xFFFF;
+      if (hsh % 5 < 2) continue;
+      final x = i * bw - shift + (hsh % 5) * s * .15;
+      final gy = _farHillY(x, baseY) + s * .15;
+      final t = s * (.55 + (hsh % 3) * .15);
+      c.drawPath(
+        Path()
+          ..moveTo(x - t * .38, gy)
+          ..lineTo(x, gy - t)
+          ..lineTo(x + t * .38, gy)
+          ..close(),
+        pine,
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(x - t * .13, gy - t * .66)
+          ..lineTo(x, gy - t)
+          ..lineTo(x + t * .13, gy - t * .66)
+          ..close(),
+        snow,
+      );
+    }
+  }
+
+  /// A ringed planet, a little moon and a shooting star now and then.
+  void _planets(Canvas c, Size size, double time) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final p = Offset(w * .25 - cam.x * s * .03, h * .22);
+    final ring = Rect.fromCenter(center: p, width: s * 2.4, height: s * .6);
+    final ringPaint = stroke(const Color(0xFFFFD27A), s * .14);
+    c.drawArc(ring, math.pi, math.pi, false, ringPaint);
+    c.drawCircle(p, s * .75, fill(const Color(0xFFFF8FC0)));
+    c.drawCircle(p + Offset(-s * .1, s * .25), s * .5, fill(const Color(0x33FFFFFF)));
+    c.drawCircle(p + Offset(-s * .3, -s * .3), s * .16, fill(const Color(0x66FFFFFF)));
+    c.drawArc(ring, 0, math.pi, false, ringPaint);
+    c.drawCircle(Offset(w * .55 - cam.x * s * .04, h * .1), s * .3, fill(const Color(0xFF7FE3FF)));
+    c.drawCircle(Offset(w * .55 - cam.x * s * .04 - s * .08, h * .1 - s * .08), s * .08, fill(const Color(0x88FFFFFF)));
+    // Shooting star.
+    final k = time % 6;
+    if (k < 1) {
+      final a = Offset(w * (.9 - k * .5), h * (.05 + k * .25));
+      c.drawLine(a, a + Offset(s * 1.6, -s * .8), stroke(Color.fromRGBO(255, 250, 220, .5 * (1 - k)), s * .07));
+      c.drawCircle(a, s * .09, fill(Color.fromRGBO(255, 250, 220, 1 - k)));
+    }
+  }
+
+  void _leaves(Canvas c, Size size, double time) {
+    final s = cam.scale, w = size.width, h = size.height;
+    const cols = [Color(0xFFE8642C), Color(0xFFF2A33A), Color(0xFFD9452B), Color(0xFFF5C84C)];
+    for (var k = 0; k < 12; k++) {
+      final span = w + s * 2;
+      final x = ((k * 211.0 + math.sin(time * .8 + k) * s * .6 - cam.x * s * .3 - time * s * .3) % span + span) % span - s;
+      final y = ((k * 97.0 + time * s * (.5 + (k % 3) * .15)) % (h * .8));
+      c.save();
+      c.translate(x, y);
+      c.rotate(time * (1 + k % 2) + k);
+      c.drawOval(Rect.fromCenter(center: Offset.zero, width: s * .3, height: s * .16), fill(cols[k % 4]));
+      c.restore();
+    }
+  }
+
+  void _snow(Canvas c, Size size, double time) {
+    final s = cam.scale, w = size.width, h = size.height;
+    final p = fill(const Color(0xEEFFFFFF));
+    for (var k = 0; k < 36; k++) {
+      final span = w + s;
+      final x = ((k * 157.0 + math.sin(time + k) * s * .3 - cam.x * s * .3) % span + span) % span - s * .5;
+      final y = (k * 61.0 + time * s * (.6 + (k % 3) * .2)) % h;
+      c.drawCircle(Offset(x, y), s * (.05 + (k % 3) * .025), p);
+    }
+  }
+
+  void _fireflies(Canvas c, Size size, double time) {
+    final s = cam.scale, w = size.width, h = size.height;
+    for (var k = 0; k < 18; k++) {
+      final span = w + s * 2;
+      final x = ((k * 173.0 + math.sin(time * .7 + k * 2) * s * .8 - cam.x * s * .35) % span + span) % span - s;
+      final y = h * (.15 + (k * .29) % .65) + math.cos(time * .9 + k) * s * .4;
+      final glow = .5 + .5 * math.sin(time * 3 + k * 1.7);
+      c.drawCircle(Offset(x, y), s * .22, fill(Color.fromRGBO(255, 240, 140, .18 * glow)));
+      c.drawCircle(Offset(x, y), s * .06, fill(Color.fromRGBO(255, 248, 190, .5 + .5 * glow)));
+    }
+  }
+
+  void _cloud(Canvas c, Offset o, double s, [Color col = const Color(0xDDFFFFFF)]) {
+    final p = fill(col);
     c.drawCircle(o, s * .5, p);
     c.drawCircle(o + Offset(s * .55, s * .1), s * .4, p);
     c.drawCircle(o + Offset(-s * .55, s * .12), s * .35, p);
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(o.dx - s * .9, o.dy, o.dx + s * .95, o.dy + s * .45), Radius.circular(s * .22)), p);
   }
 
-  /// Scenery in the world layer, behind the ground: flowers, bamboo, lanterns.
+  /// Scenery in the world layer, behind the ground: flowers, bamboo, lanterns,
+  /// beach umbrellas, pumpkins, snowmen, cacti, mushrooms, candy and crystals.
   void _decor(Canvas c, Sim sim, Theme3 th, double time, int x0, int x1) {
     final lv = sim.level;
     for (var x = math.max(0, x0); x < math.min(lv.width, x1); x++) {
@@ -284,7 +564,302 @@ class StagePainter extends CustomPainter {
             c.drawLine(Offset(r.center.dx, r.top), Offset(r.center.dx, r.bottom), stroke(const Color(0x55FFFFFF), .03));
             c.drawRect(Rect.fromCenter(center: Offset(r.center.dx, r.top), width: .2, height: .06), fill(const Color(0xFF3B2A1E)));
           }
+        case 3:
+          _beachDecor(c, x, gt.toDouble(), hsh, time);
+        case 4:
+          _orchardDecor(c, x, gt.toDouble(), hsh, time);
+        case 5:
+          _snowDecor(c, x, gt.toDouble(), hsh, time);
+        case 6:
+          _canyonDecor(c, x, gt.toDouble(), hsh, time);
+        case 7:
+          _woodsDecor(c, x, gt.toDouble(), hsh, time);
+        case 8:
+          _candyDecor(c, x, gt.toDouble(), hsh, time);
+        case 9:
+          _skyDecor(c, x, gt.toDouble(), hsh, time);
       }
+    }
+  }
+
+  // World decor. Each draws at column x on ground top gt (tile units, y up is
+  // negative). Everything stays low or round so it never looks like a ledge.
+
+  void _beachDecor(Canvas c, int x, double gt, int hsh, double time) {
+    if (hsh % 9 == 0) {
+      // Striped beach umbrella, tilted.
+      final bx = x + .5;
+      c.save();
+      c.translate(bx, -gt);
+      c.rotate(hsh.isEven ? .18 : -.18);
+      c.scale(.85);
+      c.drawLine(Offset.zero, const Offset(0, -1.7), stroke(const Color(0xFFFFFFFF), .07));
+      const cols = [Color(0xFFFF5F7E), Color(0xFFFFFFFF), Color(0xFF22B8CF), Color(0xFFFFFFFF), Color(0xFFFFD23F), Color(0xFFFFFFFF)];
+      final dome = Rect.fromCenter(center: const Offset(0, -1.55), width: 1.7, height: 1.0);
+      for (var k = 0; k < 6; k++) {
+        c.drawArc(dome, math.pi + k * math.pi / 6, math.pi / 6 + .01, true, fill(cols[(k + hsh) % 6]));
+      }
+      c.drawCircle(const Offset(0, -2.07), .07, fill(const Color(0xFFFF5F7E)));
+      c.restore();
+    } else if (hsh % 9 == 4) {
+      // A little sandcastle with a flag.
+      final p = fill(const Color(0xFFF2CF8A));
+      final d = fill(const Color(0xFFD9AE66));
+      c.drawRect(Rect.fromLTRB(x + .2, -gt - .35, x + .8, -gt), p);
+      c.drawRect(Rect.fromLTRB(x + .38, -gt - .6, x + .62, -gt - .3), p);
+      for (var k = 0; k < 3; k++) {
+        c.drawRect(Rect.fromLTWH(x + .2 + k * .24, -gt - .43, .12, .1), p);
+      }
+      c.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTRB(x + .44, -gt - .2, x + .56, -gt),
+          topLeft: const Radius.circular(.06),
+          topRight: const Radius.circular(.06),
+        ),
+        d,
+      );
+      c.drawLine(Offset(x + .5, -gt - .6), Offset(x + .5, -gt - .9), stroke(const Color(0xFF6B4A2E), .03));
+      c.drawPath(
+        Path()
+          ..moveTo(x + .5, -gt - .9)
+          ..lineTo(x + .5 + .22 + math.sin(time * 4 + x) * .03, -gt - .83)
+          ..lineTo(x + .5, -gt - .76)
+          ..close(),
+        fill(const Color(0xFFFF5F7E)),
+      );
+    } else if ((hsh >> 5) % 5 == 1) {
+      // A pink seashell.
+      final o = Offset(x + .3 + (hsh % 5) * .1, -gt - .1);
+      c.drawArc(Rect.fromCenter(center: o, width: .32, height: .3), math.pi, math.pi, true, fill(const Color(0xFFFFB3C7)));
+      for (var k = 1; k < 4; k++) {
+        final a = math.pi + k * math.pi / 4;
+        c.drawLine(o, o + Offset(math.cos(a), math.sin(a)) * .14, stroke(const Color(0xFFE9849E), .02));
+      }
+    }
+  }
+
+  void _orchardDecor(Canvas c, int x, double gt, int hsh, double time) {
+    if (hsh % 8 == 0) {
+      // A round autumn tree.
+      final tx = x + .5;
+      final cols = [const Color(0xFFE8642C), const Color(0xFFF2A33A), const Color(0xFFD9452B)];
+      final col = cols[hsh % 3];
+      c.drawLine(Offset(tx, -gt), Offset(tx, -gt - 1.5), stroke(const Color(0xFF7A4A2A), .2));
+      c.drawLine(Offset(tx, -gt - 1.0), Offset(tx + .35, -gt - 1.45), stroke(const Color(0xFF7A4A2A), .1));
+      final sway = math.sin(time * 1.1 + x) * .03;
+      c.drawCircle(Offset(tx + sway, -gt - 2.1), .75, fill(col));
+      c.drawCircle(Offset(tx - .5 + sway, -gt - 1.7), .5, fill(col));
+      c.drawCircle(Offset(tx + .55 + sway, -gt - 1.75), .5, fill(col));
+      c.drawCircle(Offset(tx - .2 + sway, -gt - 2.35), .25, fill(const Color(0x33FFFFFF)));
+    } else if (hsh % 5 == 1) {
+      // A pumpkin.
+      final o = Offset(x + .5, -gt - .27);
+      final r = .25 + (hsh % 3) * .05;
+      final p = fill(const Color(0xFFF28A1E));
+      c.drawOval(Rect.fromCenter(center: o + Offset(-r * .45, 0), width: r * 1.3, height: r * 1.9), p);
+      c.drawOval(Rect.fromCenter(center: o + Offset(r * .45, 0), width: r * 1.3, height: r * 1.9), p);
+      c.drawOval(Rect.fromCenter(center: o, width: r * 1.3, height: r * 2), fill(const Color(0xFFFF9F2E)));
+      c.drawLine(o - Offset(0, r * .9), o - Offset(-.05, r * 1.3), stroke(const Color(0xFF4E8A2E), .07));
+      c.drawOval(Rect.fromCenter(center: o - Offset(-r * .45, r * 1.1), width: .2, height: .1), fill(const Color(0xFF6DB33F)));
+    } else if (hsh % 6 == 2) {
+      // A crunchy leaf pile.
+      const cols = [Color(0xFFE8642C), Color(0xFFF2A33A), Color(0xFFD9452B), Color(0xFFF5C84C)];
+      for (var k = 0; k < 7; k++) {
+        final o = Offset(x + .15 + (k * .37) % .75, -gt - .05 - (k % 3) * .07 - (k == 3 ? .1 : 0));
+        c.drawOval(Rect.fromCenter(center: o, width: .26, height: .15), fill(cols[(k + hsh) % 4]));
+      }
+    }
+  }
+
+  void _snowDecor(Canvas c, int x, double gt, int hsh, double time) {
+    if (hsh % 9 == 0) {
+      // A snowman with a scarf.
+      final sx = x + .5;
+      final snow = fill(const Color(0xFFFFFFFF));
+      final shade = fill(const Color(0xFFDCEBFA));
+      c.drawCircle(Offset(sx, -gt - .35), .38, shade);
+      c.drawCircle(Offset(sx - .03, -gt - .38), .34, snow);
+      c.drawCircle(Offset(sx, -gt - .95), .27, shade);
+      c.drawCircle(Offset(sx - .02, -gt - .97), .24, snow);
+      c.drawCircle(Offset(sx - .07, -gt - 1.02), .03, fill(ink));
+      c.drawCircle(Offset(sx + .08, -gt - 1.02), .03, fill(ink));
+      c.drawPath(
+        Path()
+          ..moveTo(sx, -gt - .97)
+          ..lineTo(sx + .22, -gt - .93)
+          ..lineTo(sx, -gt - .91)
+          ..close(),
+        fill(const Color(0xFFFF8A2C)),
+      );
+      final scarf = const Color(0xFF3FA7FF);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(sx - .24, -gt - .78, sx + .24, -gt - .68), const Radius.circular(.05)),
+        fill(scarf),
+      );
+      c.drawLine(Offset(sx + .14, -gt - .72), Offset(sx + .2, -gt - .52 + math.sin(time * 3 + x) * .02), stroke(scarf, .08));
+      c.drawLine(Offset(sx - .3, -gt - .5), Offset(sx - .55, -gt - .72), stroke(const Color(0xFF7A4A2A), .04));
+      c.drawLine(Offset(sx + .3, -gt - .5), Offset(sx + .55, -gt - .7), stroke(const Color(0xFF7A4A2A), .04));
+    } else if (hsh % 7 == 1) {
+      // A snowy pine.
+      final px = x + .5;
+      c.drawRect(Rect.fromLTRB(px - .07, -gt - .3, px + .07, -gt), fill(const Color(0xFF7A4A2A)));
+      for (var k = 0; k < 3; k++) {
+        final by = -gt - .25 - k * .45, wd = .6 - k * .15;
+        c.drawPath(
+          Path()
+            ..moveTo(px - wd, by)
+            ..lineTo(px, by - .7)
+            ..lineTo(px + wd, by)
+            ..close(),
+          fill(const Color(0xFF2F9E7A)),
+        );
+        c.drawPath(
+          Path()
+            ..moveTo(px - wd * .45, by - .38)
+            ..lineTo(px, by - .7)
+            ..lineTo(px + wd * .45, by - .38)
+            ..close(),
+          fill(const Color(0xFFFFFFFF)),
+        );
+      }
+    } else if (hsh % 6 == 2) {
+      // A little pile of snowballs.
+      final p = fill(const Color(0xFFFFFFFF));
+      final o = Offset(x + .5, -gt - .1);
+      c.drawCircle(o + const Offset(-.13, 0), .11, p);
+      c.drawCircle(o + const Offset(.13, 0), .11, p);
+      c.drawCircle(o + const Offset(0, -.16), .11, p);
+    }
+  }
+
+  void _canyonDecor(Canvas c, int x, double gt, int hsh, double time) {
+    final green = fill(const Color(0xFF4DB36A));
+    final dark = stroke(const Color(0xFF3A9555), .03);
+    if (hsh % 6 == 0) {
+      // A friendly saguaro with a pink flower.
+      final cx = x + .5;
+      final tall = 1.5 + (hsh % 3) * .3;
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx - .17, -gt - tall, cx + .17, -gt), const Radius.circular(.17)), green);
+      // Arms.
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(cx - .55, -gt - tall * .62, cx - .3, -gt - tall * .3), const Radius.circular(.12)),
+        green,
+      );
+      c.drawRect(Rect.fromLTRB(cx - .5, -gt - tall * .42, cx, -gt - tall * .3), green);
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(cx + .3, -gt - tall * .78, cx + .55, -gt - tall * .45), const Radius.circular(.12)),
+        green,
+      );
+      c.drawRect(Rect.fromLTRB(cx, -gt - tall * .57, cx + .5, -gt - tall * .45), green);
+      c.drawLine(Offset(cx, -gt - tall + .15), Offset(cx, -gt - .1), dark);
+      final f = Offset(cx, -gt - tall - .02);
+      for (var k = 0; k < 5; k++) {
+        final a = k * math.pi * 2 / 5;
+        c.drawCircle(f + Offset(math.cos(a), math.sin(a)) * .08, .06, fill(const Color(0xFFFF7EB6)));
+      }
+      c.drawCircle(f, .05, fill(const Color(0xFFFFE066)));
+    } else if (hsh % 5 == 2) {
+      // A round barrel cactus with a flower on top.
+      final o = Offset(x + .5, -gt - .25);
+      c.drawOval(Rect.fromCenter(center: o, width: .5, height: .5), green);
+      c.drawLine(o + const Offset(0, -.22), o + const Offset(0, .22), dark);
+      c.drawCircle(o + const Offset(0, -.26), .07, fill(const Color(0xFFFFB13B)));
+    } else if (hsh % 7 == 3) {
+      // A smooth red rock.
+      c.drawOval(Rect.fromLTRB(x + .15, -gt - .3, x + .85, -gt + .05), fill(const Color(0xFFB8573A)));
+      c.drawOval(Rect.fromLTRB(x + .3, -gt - .25, x + .55, -gt - .15), fill(const Color(0x33FFFFFF)));
+    }
+  }
+
+  void _woodsDecor(Canvas c, int x, double gt, int hsh, double time) {
+    if (hsh % 4 == 0) {
+      // A spotty mushroom, a pair when lucky.
+      final caps = [const Color(0xFFE94F4F), const Color(0xFFFF9F43), const Color(0xFFB27CE0)];
+      void shroom(double mx, double tall, double cw, Color cap) {
+        c.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTRB(mx - cw * .14, -gt - tall, mx + cw * .14, -gt), Radius.circular(cw * .1)),
+          fill(const Color(0xFFF6EAD7)),
+        );
+        final r = Rect.fromCenter(center: Offset(mx, -gt - tall), width: cw, height: cw * .95);
+        c.drawArc(r, math.pi, math.pi, true, fill(cap));
+        c.drawCircle(Offset(mx - cw * .22, -gt - tall - cw * .18), cw * .09, fill(const Color(0xFFFFFFFF)));
+        c.drawCircle(Offset(mx + cw * .15, -gt - tall - cw * .28), cw * .07, fill(const Color(0xFFFFFFFF)));
+        c.drawCircle(Offset(mx + cw * .3, -gt - tall - cw * .08), cw * .055, fill(const Color(0xFFFFFFFF)));
+      }
+
+      shroom(x + .45, .55 + (hsh % 3) * .12, .75, caps[hsh % 3]);
+      if (hsh % 8 == 0) shroom(x + .9, .3, .42, caps[(hsh + 1) % 3]);
+    } else if (hsh % 5 == 1) {
+      // A fern.
+      final fx = x + .5;
+      for (var k = -2; k <= 2; k++) {
+        final tip = Offset(fx + k * .2 + math.sin(time + x) * .02, -gt - .55 + k.abs() * .12);
+        c.drawLine(Offset(fx, -gt), tip, stroke(const Color(0xFF2E8B57), .08));
+      }
+    }
+  }
+
+  void _candyDecor(Canvas c, int x, double gt, int hsh, double time) {
+    if (hsh % 6 == 0) {
+      // A swirly lollipop.
+      final lx = x + .5;
+      c.drawLine(Offset(lx, -gt), Offset(lx, -gt - 1.3), stroke(const Color(0xFFFFFFFF), .08));
+      final o = Offset(lx, -gt - 1.55);
+      const cols = [Color(0xFFFF5FA2), Color(0xFF22B8CF), Color(0xFF7B6CFF), Color(0xFF3DDC84)];
+      c.drawCircle(o, .36, fill(cols[hsh % 4]));
+      c.drawArc(Rect.fromCircle(center: o, radius: .24), time * 1.5, 4, false, stroke(const Color(0xFFFFFFFF), .07));
+      c.drawArc(Rect.fromCircle(center: o, radius: .11), time * 1.5 + 2, 3.5, false, stroke(const Color(0xFFFFFFFF), .06));
+    } else if (hsh % 7 == 1) {
+      // A candy cane.
+      final cx = x + .45;
+      final white = stroke(const Color(0xFFFFFFFF), .13);
+      c.drawLine(Offset(cx, -gt), Offset(cx, -gt - .85), white);
+      c.drawArc(Rect.fromCircle(center: Offset(cx + .17, -gt - .85), radius: .17), math.pi, math.pi, false, white);
+      final red = stroke(const Color(0xFFFF4F6D), .05);
+      for (var k = 0; k < 4; k++) {
+        c.drawLine(Offset(cx - .06, -gt - .1 - k * .2), Offset(cx + .06, -gt - .2 - k * .2), red);
+      }
+    } else if (hsh % 5 == 2) {
+      // Gumdrops.
+      const cols = [Color(0xFFFF7EB6), Color(0xFFFFD23F), Color(0xFF3DDC84), Color(0xFF9F94FF)];
+      for (var k = 0; k < 2; k++) {
+        final o = Offset(x + .3 + k * .38, -gt);
+        final r = Rect.fromCenter(center: o, width: .32, height: .56 - k * .08);
+        c.drawArc(r, math.pi, math.pi, true, fill(cols[(hsh + k) % 4]));
+        c.drawCircle(o + const Offset(-.05, -.15), .03, fill(const Color(0xAAFFFFFF)));
+      }
+    }
+  }
+
+  void _skyDecor(Canvas c, int x, double gt, int hsh, double time) {
+    if (hsh % 5 == 0) {
+      // Glowing crystals.
+      const cols = [Color(0xFF7FE3FF), Color(0xFFB48CFF), Color(0xFFFF8FC0)];
+      final col = cols[hsh % 3];
+      final glow = .5 + .5 * math.sin(time * 2 + x);
+      c.drawCircle(Offset(x + .5, -gt - .3), .5, fill(col.withValues(alpha: .12 + .1 * glow)));
+      for (var k = 0; k < 3; k++) {
+        final bx = x + .3 + k * .2, tall = k == 1 ? .75 : .45;
+        c.drawPath(
+          Path()
+            ..moveTo(bx - .09, -gt)
+            ..lineTo(bx - .09, -gt - tall + .12)
+            ..lineTo(bx, -gt - tall)
+            ..lineTo(bx + .09, -gt - tall + .12)
+            ..lineTo(bx + .09, -gt)
+            ..close(),
+          fill(col),
+        );
+        c.drawLine(Offset(bx - .03, -gt - .08), Offset(bx - .03, -gt - tall + .15), stroke(const Color(0x88FFFFFF), .03));
+      }
+    } else if (hsh % 7 == 2) {
+      // A little lamp post with a round glowing bulb.
+      final lx = x + .5;
+      c.drawLine(Offset(lx, -gt), Offset(lx, -gt - 1.4), stroke(const Color(0xFF8C82D9), .07));
+      final glow = .6 + .4 * math.sin(time * 1.6 + x);
+      final o = Offset(lx, -gt - 1.55);
+      c.drawCircle(o, .45, fill(Color.fromRGBO(255, 230, 150, .18 * glow)));
+      c.drawCircle(o, .17, fill(const Color(0xFFFFF0B3)));
     }
   }
 
@@ -311,8 +886,15 @@ class StagePainter extends CustomPainter {
         if (t == tGround) {
           c.drawRect(Rect.fromLTWH(x - .002, top - .002, 1.004, 1.004), dirt);
           final hsh = (x * 73 + y * 151) % 7;
-          c.drawCircle(Offset(x + .25 + hsh * .07, top + .6), .07, dot);
-          c.drawCircle(Offset(x + .75 - hsh * .05, top + .3), .05, dot);
+          if (g.world == 8) {
+            // Sprinkles on the chocolate.
+            final a = Offset(x + .25 + hsh * .07, top + .6), b = Offset(x + .75 - hsh * .05, top + .35);
+            c.drawLine(a, a + const Offset(.12, -.05), stroke(_confetti[hsh % 5], .06));
+            c.drawLine(b, b + const Offset(.1, .06), stroke(_confetti[(hsh + 2) % 5], .06));
+          } else {
+            c.drawCircle(Offset(x + .25 + hsh * .07, top + .6), .07, dot);
+            c.drawCircle(Offset(x + .75 - hsh * .05, top + .3), .05, dot);
+          }
           if (lv.at(x, y + 1) == tEmpty) {
             final left = lv.at(x - 1, y) == tEmpty || lv.at(x - 1, y + 1) != tEmpty;
             final right = lv.at(x + 1, y) == tEmpty || lv.at(x + 1, y + 1) != tEmpty;
@@ -368,6 +950,13 @@ class StagePainter extends CustomPainter {
             c.drawCircle(Offset(x + .5, top + .12), .035, d);
             if (lv.at(x - 1, y) != tLedge) _postUnder(c, x + .2, top + .32, d);
             if (lv.at(x + 1, y) != tLedge) _postUnder(c, x + .8, top + .32, d);
+            if (g.world == 5) {
+              // A cap of snow on the planks.
+              c.drawRRect(
+                RRect.fromRectAndRadius(Rect.fromLTRB(r.left, top - .06, r.right, top + .07), const Radius.circular(.06)),
+                fill(const Color(0xFFFFFFFF)),
+              );
+            }
           }
         }
       }
@@ -409,7 +998,7 @@ class StagePainter extends CustomPainter {
   }
 
   void _ninjas(Canvas c, Sim sim, double time) {
-    final hood = ninjaHoods[g.world];
+    final hood = hoodOf(g.world);
     for (final n in sim.ninjas) {
       if (n.gone) {
         // Spinning puff, then the pup runs off to the party.
@@ -477,7 +1066,7 @@ class StagePainter extends CustomPainter {
       c.save();
       c.translate(x, gy - hop);
       c.scale(.8);
-      paintCorgi(c, pose: win ? Pose.cheer : Pose.idle, t: time + k, facing: -1, hood: ninjaHoods[(g.world + k) % 3]);
+      paintCorgi(c, pose: win ? Pose.cheer : Pose.idle, t: time + k, facing: -1, hood: hoodOf(g.world + k));
       c.restore();
     }
   }
@@ -550,7 +1139,7 @@ class StagePainter extends CustomPainter {
     final b = sim.boss;
     final at = _bossAt(sim);
     if (b == null || at == null) return;
-    final br = breeds[b.breed];
+    final br = breedAt(b.breed);
     final pose = switch (b.state) {
       BossState.windup => DogPose.wiggle,
       BossState.dizzy => DogPose.dizzy,
@@ -639,7 +1228,7 @@ class StagePainter extends CustomPainter {
     final s = cam.scale;
     var px = Offset((at.dx - cam.x) * s, size.height + cam.bottom * s + (at.dy - 2.05) * s);
     final tp = TextPainter(
-      text: TextSpan(text: breeds[b.breed].name, style: fredoka(math.max(11, s * .32), const Color(0xFFFFFFFF))),
+      text: TextSpan(text: breedAt(b.breed).name, style: fredoka(math.max(11, s * .32), const Color(0xFFFFFFFF))),
       textDirection: TextDirection.ltr,
     )..layout();
     final pad = s * .12;
