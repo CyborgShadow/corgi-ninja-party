@@ -33,8 +33,16 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   final pad = PadState();
   Sim? _camSim;
 
-  /// Touch buttons show on phones and tablets, and anywhere the screen is touched.
+  /// Touch buttons show on phones and tablets only, never on a PC (Windows, Linux),
+  /// even a touchscreen one: there the keyboard is the way to play.
   late bool touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// A touch can bring the buttons back on phones and tablets, and on "Mac" because
+  /// iPad Safari reports itself as a Mac (real Macs have no touchscreen).
+  bool get _touchAllowed =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS;
 
   @override
   void initState() {
@@ -123,7 +131,7 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       onKeyEvent: _key,
       child: Listener(
         onPointerDown: (e) {
-          if (e.kind == PointerDeviceKind.touch && !touch) setState(() => touch = true);
+          if (e.kind == PointerDeviceKind.touch && !touch && _touchAllowed) setState(() => touch = true);
           if (!_focus.hasFocus) _focus.requestFocus();
         },
         child: LayoutBuilder(
