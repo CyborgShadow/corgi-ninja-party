@@ -108,6 +108,23 @@ void main() {
     expect(s.phase, Phase.play);
   });
 
+  test('running into a wall stops the whole corgi (nose included) at the wall, and it can still hop up', () {
+    final lv = Level.build([startChunk, chunks.firstWhere((c) => c.name == 'step'), startChunk]);
+    final s = Sim(lv);
+    s.input.right = true;
+    run(s, 2);
+    // The 2-high block starts at column 12; the body box (nose to tail) must end at it.
+    expect(s.hero.x + heroW / 2, closeTo(12, .02));
+    expect(s.hero.y, 2);
+    s.input.jump = true;
+    var onTop = false;
+    for (var k = 0; k < 180 && !onTop; k++) {
+      s.step(1 / 120);
+      onTop = s.hero.ground && s.hero.y == 4;
+    }
+    expect(onTop, true);
+  });
+
   test('every chunk starts and ends on standard ground', () {
     for (final c in [...chunks, startChunk, checkChunk, goalChunk]) {
       expect(c.rows.length, chunkRows, reason: c.name);

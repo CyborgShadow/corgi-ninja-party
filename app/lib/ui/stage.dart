@@ -480,7 +480,8 @@ class StagePainter extends CustomPainter {
         ? Pose.run
         : Pose.idle;
     c.save();
-    c.translate(h.x, -h.y);
+    // The art reaches a bit further at the nose than the tail; center it on the body.
+    c.translate(h.x - h.facing * .07, -h.y);
     // Soft shadow on the ground.
     final gt = sim.level.groundTop(h.x.floor());
     if (gt >= 0 && gt <= h.y + .01) {
