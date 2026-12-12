@@ -29,7 +29,11 @@ const runSpeed = 6.2;
 const crawlSpeed = 2.4;
 const maxFall = 17.0;
 const drumSpeed = 20.5;
-const heroW = .7, heroH = .9, duckH = .5;
+
+/// heroW is the body for walls and floors and matches the art (nose to tail),
+/// so the corgi never looks like it is inside a wall. hurtW is the smaller,
+/// forgiving box that stars and poops have to hit.
+const heroW = 1.0, hurtW = .7, heroH = .9, duckH = .5;
 const coyoteTime = .11, bufferTime = .14;
 
 /// High stars fly over a ducking corgi; low stars need a jump.
@@ -435,7 +439,7 @@ class Sim {
     for (final n in ninjas) {
       if (n.gone) continue;
       final dx = hr.x - n.x;
-      final overlapX = dx.abs() < heroW / 2 + .36;
+      final overlapX = dx.abs() < hurtW / 2 + .36;
       final overlapY = hr.y < n.y + .82 && hr.y + hr.h > n.y + .05;
       if (!overlapX || !overlapY) continue;
       if (hr.vy < 1 && hr.y > n.y + .3 && !hr.ground) {
@@ -534,7 +538,7 @@ class Sim {
       }
       if (phase != Phase.play || hr.hurt > 0) continue;
       // A forgiving hurtbox: a bit smaller than the corgi you see.
-      final l = hr.x - heroW / 2 + .12, r = hr.x + heroW / 2 - .12;
+      final l = hr.x - hurtW / 2 + .12, r = hr.x + hurtW / 2 - .12;
       final b = hr.y + .06, tp = hr.y + hr.h - .14;
       final px = s.x.clamp(l, r), py = s.y.clamp(b, tp);
       final ddx = s.x - px, ddy = s.y - py;
