@@ -108,11 +108,36 @@ void main() {
         g.startLevel(3);
         botUntil(g.sim, (s) => s.phase == Phase.win && s.phaseT > 1);
         await tester.pump(const Duration(milliseconds: 16));
-        for (var k = 0; k < 10 && g.sheet != Sheet.win; k++) {
+        for (var k = 0; k < 10 && g.sheet != Sheet.house; k++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
-        expect(g.sheet, Sheet.win);
-        await shot('6-win');
+        expect(g.sheet, Sheet.house);
+        await shot('6-house');
+        g.open(Sheet.levels);
+        await shot('6b-house-levels');
+        g.close();
+        expect(g.sheet, Sheet.house);
+        g.startLevel(4);
+        botUntil(g.sim, (s) => s.phase == Phase.win || s.boss != null && s.boss!.active && s.poops.isNotEmpty);
+        expect(g.sim.phase, Phase.play);
+        g.banner = null;
+        // Let the camera catch up and frame the hero and the wiener dog together.
+        for (var k = 0; k < 20; k++) {
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+        await shot('7-boss');
+        botUntil(g.sim, (s) => s.phase == Phase.win && s.phaseT > 1);
+        for (var k = 0; k < 10 && g.sheet != Sheet.bath; k++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(g.sheet, Sheet.bath);
+        await tester.pump(const Duration(seconds: 7));
+        await shot('8-bath');
+        g.bathDone();
+        await tester.pump(const Duration(seconds: 3));
+        await shot('9-house-newdog');
+        g.toTitle();
+        await shot('10-title');
         g.dispose();
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 3));

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../art.dart';
+import '../dogs.dart' show breeds;
 import '../game.dart';
 import '../sim.dart';
 import 'theme.dart';
@@ -171,6 +172,14 @@ Widget startSheet(BuildContext context, Game g) {
           ),
         ],
       ),
+      SizedBox(
+        width: double.infinity,
+        child: Btn(
+          g.dogs == 0 ? 'My house' : 'My house (${g.dogs.clamp(0, breeds.length)} ${g.dogs == 1 ? 'friend' : 'friends'})',
+          fontSize: 16,
+          onTap: g.goHome,
+        ),
+      ),
       Text('No ads. No tracking. Just corgis.', textAlign: TextAlign.center, style: nunito(14, p.soft, weight: 700)),
     ],
   );
@@ -180,13 +189,7 @@ Widget levelsSheet(BuildContext context, Game g) {
   final p = Pal.of(context);
   return SheetCard(
     maxWidth: 560,
-    onClose: () => g.open(
-      g.sim.phase == Phase.win && g.result != null
-          ? Sheet.win
-          : g.sim.t == 0
-          ? Sheet.start
-          : Sheet.menu,
-    ),
+    onClose: g.close,
     children: [
       h2(context, 'Levels'),
       Text('Party hats: ${g.totalHats} of ${levelCount * 3}', style: nunito(15, p.soft, weight: 800)),
@@ -289,7 +292,13 @@ Widget menuSheet(BuildContext context, Game g) {
           Expanded(child: Btn('Closet', fontSize: 16, onTap: () => g.open(Sheet.closet))),
         ],
       ),
-      Btn('Stats', fontSize: 16, onTap: () => g.open(Sheet.stats)),
+      Row(
+        children: [
+          Expanded(child: Btn('Stats', fontSize: 16, onTap: () => g.open(Sheet.stats))),
+          const SizedBox(width: 10),
+          Expanded(child: Btn('Main menu', fontSize: 16, onTap: g.toTitle)),
+        ],
+      ),
       _paceRow(context, g),
       Toggle('Music', 'A bouncy ninja tune', value: g.music, onChanged: g.setMusic),
       Toggle('Sounds', 'Boops, bonks and whooshes', value: g.sfx, onChanged: g.setSfx),
@@ -383,7 +392,7 @@ Widget howSheet(BuildContext context, Game g) {
     ],
   );
   return SheetCard(
-    onClose: () => g.open(Sheet.menu),
+    onClose: g.close,
     children: [
       h2(context, 'How to play'),
       row(
@@ -426,7 +435,7 @@ Widget closetSheet(BuildContext context, Game g) {
   final p = Pal.of(context);
   final hats = g.totalHats;
   return SheetCard(
-    onClose: () => g.open(Sheet.menu),
+    onClose: g.close,
     children: [
       h2(context, 'Closet'),
       body(context, 'Party hats unlock new outfits. You have $hats.'),
@@ -478,7 +487,7 @@ Widget statsSheet(BuildContext context, Game g) {
     ),
   );
   return SheetCard(
-    onClose: () => g.open(Sheet.menu),
+    onClose: g.close,
     children: [
       h2(context, 'Stats'),
       Column(
@@ -496,7 +505,8 @@ Widget statsSheet(BuildContext context, Game g) {
   );
 }
 
-Widget winSheet(BuildContext context, Game g) {
+/// What you earned, shown in the house after a stage.
+Widget resultCard(BuildContext context, Game g) {
   final p = Pal.of(context);
   final r = g.result;
   if (r == null) return const SizedBox();
@@ -506,32 +516,15 @@ Widget winSheet(BuildContext context, Game g) {
       : last
       ? 'Best party ever!'
       : 'Party time!';
-  return SheetCard(
-    center: true,
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    mainAxisSize: MainAxisSize.min,
     children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var k = 0; k < r.pals.clamp(0, 2); k++)
-            Bob(
-              phase: .3 * k,
-              child: CorgiArt(size: 58, hood: ninjaHoods[(g.world + k) % 3], pose: Pose.cheer, time: k * .4),
-            ),
-          Bob(
-            child: CorgiArt(size: 92, look: g.look, pose: Pose.cheer, time: .2),
-          ),
-          for (var k = 2; k < r.pals.clamp(0, 4); k++)
-            Bob(
-              phase: .3 * k,
-              child: CorgiArt(size: 58, hood: ninjaHoods[(g.world + k) % 3], pose: Pose.cheer, facing: -1, time: k * .4),
-            ),
-        ],
-      ),
       Semantics(
         header: true,
-        child: Text(title, textAlign: TextAlign.center, style: fredoka(32, p.ink, height: 1.05)),
+        child: Text(title, textAlign: TextAlign.center, style: fredoka(26, p.ink, height: 1.05)),
       ),
+      const SizedBox(height: 6),
       Semantics(
         label: '${r.hats} of 3 party hats',
         excludeSemantics: true,
@@ -541,11 +534,12 @@ Widget winSheet(BuildContext context, Game g) {
             for (var k = 0; k < 3; k++)
               Bouncy(
                 pulse: k < r.hats ? 1 : 0,
-                child: LineIcon(k < r.hats ? 'hat' : 'hatoff', color: p.ink, size: 44),
+                child: LineIcon(k < r.hats ? 'hat' : 'hatoff', color: p.ink, size: 36),
               ),
           ],
         ),
       ),
+      const SizedBox(height: 6),
       Wrap(
         alignment: WrapAlignment.center,
         spacing: 8,
@@ -557,13 +551,14 @@ Widget winSheet(BuildContext context, Game g) {
           if (r.daily) Pill(dark: true, child: Text('Streak ${g.stats.streak}')),
         ],
       ),
-      for (final u in r.unlocked)
+      for (final u in r.unlocked) ...[
+        const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(color: p.surf, borderRadius: BorderRadius.circular(14)),
           child: Row(
             children: [
-              CorgiArt(size: 64, look: u),
+              CorgiArt(size: 52, look: u),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -577,19 +572,11 @@ Widget winSheet(BuildContext context, Game g) {
             ],
           ),
         ),
-      if (r.hats < 3 && !r.daily)
-        body(context, 'Psst: ${3 - r.hats} party ${r.hats == 2 ? 'hat is' : 'hats are'} still hiding here.', align: TextAlign.center),
-      SizedBox(
-        width: double.infinity,
-        child: Btn(r.daily || last ? 'Levels' : 'Next level', hot: true, fontSize: 20, minHeight: 54, onTap: g.next),
-      ),
-      Row(
-        children: [
-          Expanded(child: Btn('Play again', fontSize: 16, onTap: g.retry)),
-          const SizedBox(width: 10),
-          Expanded(child: Btn('Levels', fontSize: 16, onTap: () => g.open(Sheet.levels))),
-        ],
-      ),
+      ],
+      if (r.hats < 3 && !r.daily) ...[
+        const SizedBox(height: 6),
+        body(context, 'Psst: ${3 - r.hats} party ${r.hats == 2 ? 'hat is' : 'hats are'} still hiding there.', align: TextAlign.center),
+      ],
     ],
   );
 }

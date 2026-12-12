@@ -5,11 +5,15 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'art.dart' show unlockedLooks, looks;
+import 'dogs.dart' show breeds;
 import 'audio/sound.dart';
 import 'platform/platform.dart' as plat;
 import 'sim.dart';
 
-enum Sheet { none, start, levels, menu, how, closet, stats, win }
+enum Sheet { none, start, levels, menu, how, closet, stats, bath, house }
+
+/// Small pop-up cards that go back to wherever they were opened from.
+const subSheets = {Sheet.levels, Sheet.how, Sheet.closet, Sheet.stats};
 
 /// Confetti, sparkles and dust, in world coordinates.
 class Bit {
@@ -149,12 +153,21 @@ class Game extends ChangeNotifier {
   }
 
   bool get playing => sheet == Sheet.none;
-  bool get paused => sheet != Sheet.none && sheet != Sheet.win && sheet != Sheet.start;
+  bool get paused => sheet == Sheet.menu || subSheets.contains(sheet) && back == Sheet.menu;
+
+  /// Where a sub-sheet (levels, how to play, closet, stats) returns to.
+  Sheet back = Sheet.start;
+
+  /// The dog that just moved in (shown walking through the door), if any.
+  int? newDog;
+
+  /// Dogs living in your house: one per cleared stage.
+  int get dogs => cleared;
+  bool get isBossLevel => !daily && sim.boss != null;
 
   /// Called every frame with the real time since the last one.
   void frame(double dt) {
-    if (!paused && sheet != Sheet.start) {
-      if (sheet != Sheet.none) sim.input.clear();
+    if (sheet == Sheet.none) {
       sim.advance(dt);
       var changed = false;
       for (final e in sim.takeEvents()) {
@@ -270,6 +283,29 @@ class Game extends ChangeNotifier {
         _buzz('merge');
         _burst(e.x, e.y + 2, 14, speed: 5);
         _say('Checkpoint! Hearts filled up');
+      case 'bossIn':
+        sound.play('bossIn');
+        _buzz('big');
+        _burst(e.x, e.y + .6, 8, kind: 3, speed: 3);
+        _say('${breeds[e.n].name} the wiener dog wants to play!');
+      case 'bossWiggle':
+        sound.play('wiggle');
+      case 'poop':
+        sound.play('poop');
+      case 'splat':
+        sound.play('splat');
+        _burst(e.x, e.y + .1, 5, kind: 2, speed: 2);
+      case 'bossHit':
+        sound.play('bossHit');
+        _buzz('merge');
+        _burst(e.x, e.y + .3, 14, speed: 6);
+        if (e.n > 0) _say(e.n == 1 ? 'Boop! One more!' : 'Boop! ${e.n} more!');
+        pulse++;
+      case 'bossDown':
+        sound.play('hat');
+        _buzz('big');
+        _burst(e.x, e.y + .5, 30, speed: 8);
+        _say('${breeds[sim.boss?.breed ?? 4].name} wants to come to the party!');
       case 'win':
         sound.play('win');
         _buzz('big');
@@ -320,7 +356,38 @@ class Game extends ChangeNotifier {
       ],
     );
     save();
-    sheet = Sheet.win;
+    newDog = first && levelNo < breeds.length ? levelNo : null;
+    back = Sheet.house;
+    sheet = sim.boss != null ? Sheet.bath : Sheet.house;
+    notifyListeners();
+  }
+
+  /// The bath is over: everyone goes home.
+  void bathDone() {
+    sound.play('click');
+    sheet = Sheet.house;
+    notifyListeners();
+  }
+
+  /// Back to the title screen. Progress is saved; a level in progress is left.
+  void toTitle() {
+    sound.start();
+    sound.play('click');
+    newDog = null;
+    result = null;
+    back = Sheet.start;
+    sheet = Sheet.start;
+    notifyListeners();
+  }
+
+  /// Your house, from the title screen.
+  void goHome() {
+    sound.start();
+    sound.play('click');
+    newDog = null;
+    result = null;
+    back = Sheet.house;
+    sheet = Sheet.house;
     notifyListeners();
   }
 
@@ -340,6 +407,8 @@ class Game extends ChangeNotifier {
     banner = null;
     result = null;
     _firstBoop = true;
+    newDog = null;
+    back = Sheet.menu;
     sheet = Sheet.none;
     _say(isDaily ? 'Daily dash! Go go go!' : '${worlds[world].name} ${n % levelsPerWorld + 1}');
     notifyListeners();
@@ -358,13 +427,20 @@ class Game extends ChangeNotifier {
   void open(Sheet s) {
     sound.start();
     sound.play('click');
+    if (subSheets.contains(s)) {
+      if (!subSheets.contains(sheet)) back = sheet == Sheet.none ? Sheet.menu : sheet;
+    } else if (s == Sheet.menu) {
+      back = Sheet.menu;
+    }
     sheet = s;
     notifyListeners();
   }
 
+  /// Closes the pause menu (back to playing) or a sub-sheet (back where it came from).
   void close() {
     sound.play('click');
-    sheet = sim.phase == Phase.win && result != null ? Sheet.win : Sheet.none;
+    sheet = subSheets.contains(sheet) ? back : Sheet.none;
+    if (sheet == Sheet.menu && sim.phase == Phase.win) sheet = Sheet.house;
     notifyListeners();
   }
 

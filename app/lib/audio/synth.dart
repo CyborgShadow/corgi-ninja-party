@@ -331,6 +331,95 @@ Map<String, List<Float32List>> renderSfx() {
     }),
   ];
   out['click'] = [one(.4, (m) => m.tone(mf(84), 0, .07, type: 'triangle', v: .022))];
+  // The wiener dog boss trots in: a goofy "da-da-DAAA" on a kazoo-ish saw.
+  out['bossIn'] = [
+    one(2.0, (m) {
+      for (var k = 0; k < 3; k++) {
+        m.tone(mf([60, 62, 67][k]), k * .14, k == 2 ? .5 : .13, type: 'sawtooth', v: .05, lp: 1400, verbSend: .15);
+      }
+      m.tone(98, 0, .4, from: 140, glide: .1, v: .18);
+    }),
+  ];
+  // Waggly bum wiggle: a wobbly little trill.
+  out['wiggle'] = [
+    one(.8, (m) {
+      for (var k = 0; k < 4; k++) {
+        m.tone(mf(k.isEven ? 74 : 77), k * .07, .08, type: 'triangle', v: .05);
+      }
+    }),
+  ];
+  // Cartoon poop launch: a silly low "pbbt".
+  out['poop'] = [
+    for (var k = 0; k < 3; k++)
+      one(.6, (m) {
+        m.tone(120.0 + k * 15, 0, .18, from: 70, glide: .05, type: 'sawtooth', v: .09, lp: 700, verbSend: .05);
+        m.noise(0, .12, 400, 1.2, .05, rnd);
+      }),
+  ];
+  // Soft squishy splat on the ground.
+  out['splat'] = [
+    for (var k = 0; k < 2; k++)
+      one(.6, (m) {
+        m.noise(0, .2, 900.0 - k * 150, 1, .08, rnd, sweepTo: 250);
+        m.tone(170, 0, .1, from: 260, glide: .06, v: .08);
+      }),
+  ];
+  // Booped the boss: a big springy boing up.
+  out['bossHit'] = [
+    one(1.2, (m) {
+      m.tone(mf(79), 0, .2, from: mf(67), glide: .12, type: 'triangle', v: .12, verbSend: .1);
+      m.tone(mf(86), .12, .3, type: 'triangle', v: .06, echoSend: true);
+      m.noise(.05, .25, 5000, 1.5, .03, rnd);
+    }),
+  ];
+  // House: a friendly two-note "woof" (low triangle bark).
+  out['woof'] = [
+    for (var k = 0; k < 3; k++)
+      one(.7, (m) {
+        m.tone(330.0 + k * 40, 0, .1, from: 220, glide: .04, type: 'sawtooth', v: .07, lp: 1100, verbSend: .1);
+        m.tone(300.0 + k * 40, .14, .14, from: 200, glide: .05, type: 'sawtooth', v: .07, lp: 1000, verbSend: .1);
+      }),
+  ];
+  // A new friend moved in: doorbell ding-dong, then a happy arpeggio.
+  out['newdog'] = [
+    one(2.6, (m) {
+      m.tone(mf(76), 0, .6, v: .1, verbSend: .3);
+      m.tone(mf(72), .35, .8, v: .1, verbSend: .3);
+      for (var k = 0; k < 4; k++) {
+        m.tone(mf(72 + [0, 4, 7, 12][k]), .9 + k * .08, .4, type: 'triangle', v: .07, echoSend: true);
+      }
+    }),
+  ];
+  // Bath: a splashy wash, little bubble pops, a rubber duck squeak, a clean sparkle.
+  out['splash'] = [
+    one(1.4, (m) {
+      m.noise(0, .6, 2500, .7, .1, rnd, sweepTo: 600);
+      m.tone(200, 0, .15, from: 400, glide: .1, v: .08);
+    }),
+  ];
+  out['bubbles'] = [
+    for (var k = 0; k < 3; k++)
+      one(.8, (m) {
+        for (var j = 0; j < 4; j++) {
+          final f = 600.0 + rnd.nextDouble() * 700 + k * 80;
+          m.tone(f * 1.6, j * .06 + rnd.nextDouble() * .03, .06, from: f, glide: .04, v: .045, verbSend: .1);
+        }
+      }),
+  ];
+  out['squeak'] = [
+    for (var k = 0; k < 2; k++)
+      one(.6, (m) {
+        m.tone(1500.0 + k * 150, 0, .16, from: 1000, glide: .06, to: 1300, type: 'triangle', v: .06, lp: 2600, bp: true, q: 3);
+      }),
+  ];
+  out['sparkle'] = [
+    one(1.8, (m) {
+      for (var k = 0; k < 6; k++) {
+        m.tone(mf(84 + [0, 4, 7, 12, 16, 19][k]), k * .06, .3, type: 'triangle', v: .05, echoSend: true);
+      }
+      m.noise(.0, .5, 8000, 2, .02, rnd);
+    }),
+  ];
   return out;
 }
 
