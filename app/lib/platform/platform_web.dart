@@ -21,6 +21,16 @@ void writeSave(String json) {
 
 const bool isWeb = true;
 
+/// True on phones and tablets: no mouse hover and a coarse (finger) pointer.
+/// A PC browser, even with a touchscreen, says false.
+bool touchFirst() {
+  try {
+    return web.window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  } catch (_) {
+    return false;
+  }
+}
+
 void buzz(String kind) {
   final ms = switch (kind) {
     'stuck' => [60, 60, 60],

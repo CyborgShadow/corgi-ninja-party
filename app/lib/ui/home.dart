@@ -1,12 +1,11 @@
 // The play screen: the level, the HUD, touch buttons, keyboard and menus.
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../art.dart';
 import '../game.dart';
+import '../platform/platform.dart' as plat;
 import '../sim.dart';
 import 'sheets.dart';
 import 'stage.dart';
@@ -33,8 +32,8 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
   final pad = PadState();
   Sim? _camSim;
 
-  /// Touch buttons show on phones and tablets, and anywhere the screen is touched.
-  late bool touch = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+  /// Touch buttons show only on phones and tablets, never on a PC (keyboard play).
+  late bool touch = plat.touchFirst();
 
   @override
   void initState() {
@@ -109,7 +108,6 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
     }
     if (g.sheet == Sheet.none) {
       g.sound.start();
-      if (touch && k != LogicalKeyboardKey.escape) setState(() => touch = false);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -123,7 +121,6 @@ class _HomeState extends State<Home> with SingleTickerProviderStateMixin {
       onKeyEvent: _key,
       child: Listener(
         onPointerDown: (e) {
-          if (e.kind == PointerDeviceKind.touch && !touch) setState(() => touch = true);
           if (!_focus.hasFocus) _focus.requestFocus();
         },
         child: LayoutBuilder(
